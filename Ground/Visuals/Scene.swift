@@ -37,6 +37,8 @@ struct GroundPatch: Hashable, Codable {
     var post: ParameterValues = [:]
     /// 無色(模様を描かず黒にする。歌詞やエフェクトだけを見せたいとき)
     var isColorless = false
+    /// 明るさ(1 = 100%。音に反応させられる。時間で変えるときは映像レーンの明るさのオートメーションを使う)
+    var brightness = GroundParameter(value: 1)
 
     static let maxLayers = 2
 
@@ -56,6 +58,7 @@ struct GroundPatch: Hashable, Codable {
         layerMix = try container.decodeIfPresent(GroundParameter.self, forKey: .layerMix) ?? GroundParameter(value: 0.5)
         post = try container.decodeIfPresent(ParameterValues.self, forKey: .post) ?? [:]
         isColorless = try container.decodeIfPresent(Bool.self, forKey: .isColorless) ?? false
+        brightness = try container.decodeIfPresent(GroundParameter.self, forKey: .brightness) ?? GroundParameter(value: 1)
     }
 
     var label: String {

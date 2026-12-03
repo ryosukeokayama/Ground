@@ -7,6 +7,11 @@ struct EditorToolbar: View {
     var body: some View {
         @Bindable var timeline = timeline
         HStack(spacing: 16) {
+            Menu("View") {
+                Toggle("Edit Automation", isOn: $timeline.showsAutomation)
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
             Menu("Track") {
                 Button("Add Visual Track", systemImage: "sparkles.tv") { timeline.addTrack(kind: .visual) }
                 Button("Add Effect Track", systemImage: "bolt.fill") { timeline.addTrack(kind: .effect) }
@@ -25,8 +30,14 @@ struct EditorToolbar: View {
             .foregroundStyle(Theme.secondaryText)
             .help("Paste lyrics and place one region per line from the playhead")
             Theme.separator.frame(width: 1, height: 16)
-            Label("Automation", systemImage: "chart.xyaxis.line")
-                .foregroundStyle(Theme.secondaryText)
+            Button {
+                timeline.showsAutomation.toggle()
+            } label: {
+                Label("Automation", systemImage: "chart.xyaxis.line")
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(timeline.showsAutomation ? Theme.accentText : Theme.secondaryText)
+            .help("Edit the Brightness automation on Visual lanes (Tempo can always be edited)")
             Picker("Curve", selection: $timeline.defaultCurve) {
                 ForEach(AutomationCurve.allCases) { curve in
                     Label(curve.title, systemImage: curve.systemImage).tag(curve)
@@ -34,8 +45,10 @@ struct EditorToolbar: View {
             }
             .pickerStyle(.menu)
             .fixedSize()
-            .help("Curve for new Tempo points")
-            Text("⌘-click or ⌘-drag a lane to add a region · Double-click a region to edit it · Double-click the Tempo lane to add a point")
+            .help("Curve for new automation points")
+            Text(timeline.showsAutomation
+                 ? "Double-click a Visual lane to add a Brightness point · Double-click a point to delete it"
+                 : "⌘-click or ⌘-drag a lane to add a region · Double-click a region to edit it · Double-click the Tempo lane to add a point")
                 .foregroundStyle(Theme.secondaryText)
                 .lineLimit(1)
             Spacer()

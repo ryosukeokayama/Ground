@@ -168,6 +168,13 @@ struct VisualRegionEditor: View {
             }
         }
         if !current.isColorless {
+            InspectorSection(title: "Brightness") {
+                ParameterRow(title: "Brightness", parameter: patch.brightness)
+                Text("To change it over time, turn on Automation in the toolbar and double-click the Visual lane to add points.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             generatorControls
         }
     }

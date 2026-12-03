@@ -26,6 +26,15 @@ struct Lane: Identifiable, Hashable, Codable {
     var id = UUID()
     var kind: LaneKind
     var regions: [Region] = []
+    /// 明るさのオートメーション(映像レーンだけ。値は 0...2 の倍率、1 = 100%)。点がなければ 100%
+    var automation: [AutomationPoint] = []
+
+    static let brightnessRange: ClosedRange<Double> = 0...2
+
+    /// その拍の明るさの倍率
+    func brightness(at beat: Double) -> Double {
+        automation.value(at: beat) ?? 1
+    }
 }
 
 extension Lane {
@@ -34,6 +43,7 @@ extension Lane {
         id = try container.decode(UUID.self, forKey: .id)
         kind = try container.decode(LaneKind.self, forKey: .kind)
         regions = try container.decodeIfPresent([Region].self, forKey: .regions) ?? []
+        automation = try container.decodeIfPresent([AutomationPoint].self, forKey: .automation) ?? []
     }
 }
 

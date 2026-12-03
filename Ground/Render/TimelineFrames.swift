@@ -41,7 +41,9 @@ enum TimelineFrames {
                     guard contribution > 0.001 else { continue }
                     // 無色のリージョンは何も描かず、奥を隠すだけ(黒になる)
                     if !patch.isColorless {
-                        scenes.append(GroundEvaluator.sceneValues(for: patch, seconds: seconds, beat: beat, weight: contribution,
+                        // 明るさ = リージョンの Brightness × レーンの明るさのオートメーション(奥の映像の透け具合は変えない)
+                        let brightness = patch.brightness.resolved(levels: levels) * lane.brightness(at: beat)
+                        scenes.append(GroundEvaluator.sceneValues(for: patch, seconds: seconds, beat: beat, weight: contribution * brightness,
                                                                   samples: samples, levels: levels))
                     }
                     // 仕上げは映っている割合で混ぜる

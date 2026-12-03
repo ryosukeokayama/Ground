@@ -22,6 +22,8 @@ final class TimelineStore {
 
     /// 新しく打つオートメーションの点のつなぎ方
     var defaultCurve: AutomationCurve = .linear
+    /// 映像レーンの明るさのオートメーションを編集する(Tidy TL の Edit Automation と同じ)
+    var showsAutomation = false
 
     // MARK: オートメーションの点の選択
     /// 点を選択・貼り付けする線(最後にクリックした線)
@@ -231,12 +233,25 @@ final class TimelineStore {
     func points(for target: AutomationTarget, transport: TransportState) -> [AutomationPoint] {
         switch target {
         case .tempo: transport.tempoPoints
+        case .brightness(let laneID): lanePath(laneID).map { tracks[$0.0].lanes[$0.1].automation } ?? []
         }
     }
 
     func setPoints(_ points: [AutomationPoint], for target: AutomationTarget, transport: TransportState) {
         switch target {
         case .tempo: transport.tempoPoints = points.sortedByBeat
+        case .brightness(let laneID): setAutomation(points, laneID: laneID)
+        }
+    }
+
+    /// 映像レーンの明るさのオートメーションを置き換える
+    func setAutomation(_ points: [AutomationPoint], laneID: Lane.ID) {
+        guard let path = lanePath(laneID) else { return }
+        let (t, l) = path
+        tracks[t].lanes[l].automation = points.sortedByBeat.map { point in
+            var point = point
+            point.value = min(max(point.value, Lane.brightnessRange.lowerBound), Lane.brightnessRange.upperBound)
+            return point
         }
     }
 

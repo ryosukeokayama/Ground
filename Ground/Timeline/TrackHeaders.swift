@@ -185,6 +185,11 @@ private struct LaneHeader: View {
                         .font(.system(size: 12, design: .monospaced))
                         .frame(maxWidth: 150, alignment: .trailing)
                 }
+                if lane.kind == .visual, !lane.automation.isEmpty || timeline.showsAutomation {
+                    Label("Brightness \(Int((lane.brightness(at: beat) * 100).rounded()))%", systemImage: "sun.max")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(Theme.brightnessAutomation)
+                }
                 if !isCompact {
                     Text(subtitle)
                         .font(.system(size: 10))

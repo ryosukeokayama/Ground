@@ -64,9 +64,11 @@ extension Array where Element == AutomationPoint {
     }
 }
 
-/// オートメーションの線(Ground ではテンポだけ。Tidy TL と同じ形で残している)
+/// オートメーションの線(テンポと、映像レーンの明るさ)
 enum AutomationTarget: Hashable {
     case tempo
+    /// 映像レーンの明るさ
+    case brightness(Lane.ID)
 
     var isTempo: Bool { self == .tempo }
 }

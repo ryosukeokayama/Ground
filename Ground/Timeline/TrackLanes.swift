@@ -116,6 +116,9 @@ private struct LaneRow: View {
     /// 空いている所のドラッグが、リージョンを描くもの(⌘)か範囲選択か
     @State private var isDrawing: Bool?
 
+    /// 映像レーンで明るさのオートメーションを編集しているとき
+    private var isEditingAutomation: Bool { timeline.showsAutomation && lane.kind == .visual }
+
     var body: some View {
         ZStack(alignment: .topLeading) {
             Color.clear
@@ -146,6 +149,29 @@ private struct LaneRow: View {
                 RegionView(region: region, lane: lane, track: track, transport: transport)
                     .padding(.leading, region.startBeat * transport.pixelsPerBeat)
                     .padding(.top, RegionMetrics.inset)
+            }
+            .opacity(isEditingAutomation ? 0.45 : 1)
+            .allowsHitTesting(!isEditingAutomation)
+
+            // 明るさのオートメーション(Edit Automation 中は点を打てる。点があればいつも線を出す)
+            if lane.kind == .visual, isEditingAutomation || !lane.automation.isEmpty {
+                AutomationCurveView(
+                    target: .brightness(lane.id),
+                    points: lane.automation,
+                    range: Lane.brightnessRange,
+                    emptyValue: 1,
+                    color: Theme.brightnessAutomation.opacity(isEditingAutomation ? 1 : 0.5),
+                    isEditable: isEditingAutomation,
+                    transport: transport,
+                    contentWidth: contentWidth,
+                    visibleX: visibleX,
+                    spaceName: "brightness-\(lane.id)",
+                    format: { "Brightness \(Int(($0 * 100).rounded()))%" },
+                    quantize: { ($0 * 100).rounded() / 100 },
+                    anchorsStart: true,
+                    onChange: { timeline.setAutomation($0, laneID: lane.id) }
+                )
+                .allowsHitTesting(isEditingAutomation)
             }
         }
         .overlay(alignment: .bottom) { Theme.separator.opacity(0.6).frame(height: 1) }
