@@ -28,6 +28,7 @@ struct ScreenEffect: Hashable, Codable {
     // MARK: ガラス・歪み
     var glassPattern: GlassPattern = .verticalStrips
     var distortDirection: DistortDirection = .horizontal
+    var noiseStyle: NoiseStyle = .grain
     /// 模様・波の細かさ 0...1
     var scale = 0.5
     /// 動く速さ 0...1
@@ -52,6 +53,7 @@ struct ScreenEffect: Hashable, Codable {
         threshold = try container.decodeIfPresent(Double.self, forKey: .threshold) ?? defaults.threshold
         glassPattern = try container.decodeIfPresent(GlassPattern.self, forKey: .glassPattern) ?? defaults.glassPattern
         distortDirection = try container.decodeIfPresent(DistortDirection.self, forKey: .distortDirection) ?? defaults.distortDirection
+        noiseStyle = try container.decodeIfPresent(NoiseStyle.self, forKey: .noiseStyle) ?? defaults.noiseStyle
         scale = try container.decodeIfPresent(Double.self, forKey: .scale) ?? defaults.scale
         speed = try container.decodeIfPresent(Double.self, forKey: .speed) ?? defaults.speed
     }
@@ -69,6 +71,8 @@ struct ScreenEffect: Hashable, Codable {
             "Glass · \(glassPattern.title)"
         case .distort:
             "Distort · \(distortDirection.title)"
+        case .noise:
+            "Noise · \(noiseStyle.title)"
         }
     }
 
@@ -97,6 +101,8 @@ enum ScreenEffectKind: String, Codable, CaseIterable, Identifiable {
     case glass
     /// 波のように歪める
     case distort
+    /// 粒子・砂嵐・グリッチ・VHS
+    case noise
 
     var id: Self { self }
     var title: String {
@@ -106,6 +112,7 @@ enum ScreenEffectKind: String, Codable, CaseIterable, Identifiable {
         case .hueInvert: "Hue Invert"
         case .glass: "Glass"
         case .distort: "Distort"
+        case .noise: "Noise"
         }
     }
 
@@ -116,6 +123,7 @@ enum ScreenEffectKind: String, Codable, CaseIterable, Identifiable {
         case .hueInvert: "circle.lefthalf.filled"
         case .glass: "square.stack.3d.down.forward"
         case .distort: "water.waves"
+        case .noise: "tv"
         }
     }
 
@@ -294,6 +302,22 @@ enum GlassPattern: String, Codable, CaseIterable, Identifiable {
         case .rings: "Rings"
         case .diagonal: "Diagonal"
         case .bubbles: "Bubbles"
+        }
+    }
+    var shaderIndex: Float { Float(Self.allCases.firstIndex(of: self) ?? 0) }
+}
+
+/// ノイズの種類
+enum NoiseStyle: String, Codable, CaseIterable, Identifiable {
+    case grain, staticNoise, glitch, vhs
+
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .grain: "Film Grain"
+        case .staticNoise: "TV Static"
+        case .glitch: "Glitch"
+        case .vhs: "VHS"
         }
     }
     var shaderIndex: Float { Float(Self.allCases.firstIndex(of: self) ?? 0) }

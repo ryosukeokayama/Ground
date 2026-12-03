@@ -230,8 +230,6 @@ final class MovieExporter {
                 let wrapped = TimelineFrames.frame(tracks: tracks, transport: transport, audio: audio,
                                                    beat: transport.beat(atSeconds: seconds - length), samples: settings.quality.rawValue)
                 frame.scenes = frame.scenes.map { scaled($0, by: 1 - weight) } + wrapped.scenes.map { scaled($0, by: weight) }
-                frame.texts = frame.texts.map { LyricLayer(text: $0.text, opacity: $0.opacity * Double(1 - weight)) }
-                    + wrapped.texts.map { LyricLayer(text: $0.text, opacity: $0.opacity * Double(weight)) }
             }
 
             while !input.isReadyForMoreMediaData {

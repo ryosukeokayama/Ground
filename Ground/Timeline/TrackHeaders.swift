@@ -126,9 +126,8 @@ private struct GroupHeader: View {
             Button("Rename…", action: startRename)
             if track.kind == .text {
                 Button("Add Lyrics…") { timeline.lyricsSheetTrackID = track.id }
-            } else {
-                Button("Add Effect Track Below") { timeline.addTrack(kind: .effect, below: track.id) }
             }
+            Button("Add Effect Track Above") { timeline.addTrack(kind: .effect, above: track.id) }
             if !isNested {
                 Button("Move Up") { timeline.moveTrack(track.id, by: -1) }
                     .disabled(!timeline.canMoveTrack(track.id, by: -1))
@@ -164,8 +163,8 @@ private struct LaneHeader: View {
 
     private var subtitle: String {
         switch lane.kind {
-        case .visual: "Double-click a region to set colors and effects"
-        case .effect: "Flash, segments, hue invert, glass, distort"
+        case .visual: "Double-click a region to set the background and colors"
+        case .effect: "Flash, segments, hue invert, glass, distort, noise"
         case .text: "Double-click a region to edit the words"
         }
     }

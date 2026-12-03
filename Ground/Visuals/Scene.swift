@@ -27,28 +27,24 @@ struct GroundLayer: Hashable, Codable, Identifiable {
     }
 }
 
-/// 1 シーン分の映像。レイヤーを 1〜2 枚重ね、エフェクト(最大 8 つ)と仕上げをかける
+/// 1 シーン分の映像。レイヤーを 1〜2 枚重ねて仕上げをかける(エフェクトはエフェクトトラックでかける)
 struct GroundPatch: Hashable, Codable {
     var layers: [GroundLayer] = [GroundLayer()]
     var blendMode: LayerBlendMode = .screen
     /// 2 枚目のレイヤーの濃さ
     var layerMix = GroundParameter(value: 0.5)
-    /// 上から順にかけるエフェクト
-    var effects: [GroundEffect] = []
     /// 仕上げ(キーは PostSpecs)
     var post: ParameterValues = [:]
     /// 無色(模様を描かず黒にする。歌詞やエフェクトだけを見せたいとき)
     var isColorless = false
 
     static let maxLayers = 2
-    static let maxEffects = 8
 
     init(layers: [GroundLayer] = [GroundLayer()], blendMode: LayerBlendMode = .screen, layerMix: GroundParameter = GroundParameter(value: 0.5),
-         effects: [GroundEffect] = [], post: ParameterValues = [:]) {
+         post: ParameterValues = [:]) {
         self.layers = layers
         self.blendMode = blendMode
         self.layerMix = layerMix
-        self.effects = effects
         self.post = post
     }
 
@@ -58,13 +54,12 @@ struct GroundPatch: Hashable, Codable {
         if layers.isEmpty { layers = [GroundLayer()] }
         blendMode = try container.decodeIfPresent(LayerBlendMode.self, forKey: .blendMode) ?? .screen
         layerMix = try container.decodeIfPresent(GroundParameter.self, forKey: .layerMix) ?? GroundParameter(value: 0.5)
-        effects = try container.decodeIfPresent([GroundEffect].self, forKey: .effects) ?? []
         post = try container.decodeIfPresent(ParameterValues.self, forKey: .post) ?? [:]
         isColorless = try container.decodeIfPresent(Bool.self, forKey: .isColorless) ?? false
     }
 
     var label: String {
         if isColorless { return "No Color" }
-        return (layers.map(\.generator.title) + effects.map(\.kind.title)).joined(separator: " + ")
+        return layers.map(\.generator.title).joined(separator: " + ")
     }
 }

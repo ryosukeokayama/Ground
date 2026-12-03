@@ -57,34 +57,32 @@ enum TimelineFrames {
             post = GroundEvaluator.defaultPost
         }
 
-        // 歌詞: 奥のトラックから順に重ねる
-        var texts: [LyricLayer] = []
-        for track in tracks.reversed() where track.kind == .text {
-            for lane in track.lanes where lane.kind == .text {
-                for region in lane.regions.filter({ $0.contains(beat: beat) }).sorted(by: { $0.serial < $1.serial }) {
-                    guard let text = region.lyricText else { continue }
-                    texts.append(LyricLayer(text: text, opacity: region.weight(at: beat)))
+        // 歌詞とエフェクト: 下のトラックから順に重ねる(上のトラックほど手前)。
+        // 例: 下から グラデーション → ディストーション → 文字 → ノイズ → 点滅 なら、文字は歪まず、ノイズと点滅は文字にもかかる。
+        // 映像トラックはどこに置いても、いちばん下でまとめて描く
+        var overlays: [FrameOverlay] = []
+        for track in tracks.reversed() {
+            for lane in track.lanes {
+                // 同じレーンでは後から置いたものが手前
+                let active = lane.regions.filter { $0.contains(beat: beat) }.sorted { $0.serial < $1.serial }
+                switch lane.kind {
+                case .visual:
+                    break
+                case .text:
+                    let layers = active.compactMap { region in
+                        region.lyricText.map { LyricLayer(text: $0, opacity: region.weight(at: beat)) }
+                    }
+                    if !layers.isEmpty { overlays.append(.text(layers)) }
+                case .effect:
+                    for region in active {
+                        guard let effect = region.screenEffect,
+                              let values = effectValues(effect, region: region, beat: beat, seconds: seconds, levels: levels) else { continue }
+                        overlays.append(.effect(values))
+                    }
                 }
             }
         }
-        // ガラスの屈折・すりガラス具合は、いちばん手前のガラスの文字に合わせる
-        if let glass = texts.last(where: { $0.text.style == .glass })?.text {
-            post[GroundLayout.glassRefraction] = Float(glass.refraction)
-            post[GroundLayout.glassFrost] = Float(glass.frost)
-        }
-
-        // エフェクト: 下のトラックから順にかけ、上のトラックほど手前(最後)にかかる。同じレーンでは後から置いたものが手前
-        var effects: [[Float]] = []
-        for track in tracks.reversed() where track.kind == .effect {
-            for lane in track.lanes where lane.kind == .effect {
-                for region in lane.regions.filter({ $0.contains(beat: beat) }).sorted(by: { $0.serial < $1.serial }) {
-                    guard let effect = region.screenEffect,
-                          let values = effectValues(effect, region: region, beat: beat, seconds: seconds, levels: levels) else { continue }
-                    effects.append(values)
-                }
-            }
-        }
-        return GroundFrame(scenes: scenes, post: post, texts: texts, effects: effects)
+        return GroundFrame(scenes: scenes, post: post, overlays: overlays)
     }
 
     /// エフェクト 1 つ分のシェーダーの値。今は何もかからないときは nil
@@ -127,6 +125,8 @@ enum TimelineFrames {
             values[ScreenEffectLayout.variant] = effect.glassPattern.shaderIndex
         case .distort:
             values[ScreenEffectLayout.variant] = effect.distortDirection.shaderIndex
+        case .noise:
+            values[ScreenEffectLayout.variant] = effect.noiseStyle.shaderIndex
         }
         guard amount > 0.001 else { return nil }
         values[ScreenEffectLayout.amount] = Float(min(max(amount, 0), 1))

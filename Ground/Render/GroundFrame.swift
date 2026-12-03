@@ -20,9 +20,7 @@ enum GroundLayout {
     static let layerStride = 48
     static let maxGeneratorParameters = 6
 
-    static let effectCount = 104
-    static let effectBase = 105
-    static let effectStride = 5
+    // 104...147 は使っていない(以前の模様ごとのエフェクト)
 
     static let bloom = 148
     static let bloomThreshold = 149
@@ -40,11 +38,6 @@ enum GroundLayout {
     static let flash = 161
 
     /// ガラスの文字の屈折とすりガラス具合
-    static let glassRefraction = 164
-    static let glassFrost = 165
-    /// 文字のテクスチャがあるか(描くときに GroundRenderer が入れる)
-    static let hasSolidText = 166
-    static let hasGlassText = 167
 
     static let postIndices: [(ParameterSpec, Int)] = [
         (PostSpecs.bloom, bloom), (PostSpecs.bloomThreshold, bloomThreshold), (PostSpecs.bloomRadius, bloomRadius),
@@ -53,6 +46,14 @@ enum GroundLayout {
         (PostSpecs.trailRotate, trailRotate), (PostSpecs.exposure, exposure), (PostSpecs.contrast, contrast),
         (PostSpecs.saturation, saturation), (PostSpecs.flash, flash),
     ]
+}
+
+/// 映像の上に重ねるもの 1 つ。トラックの並び(下から上)のとおりに重ねる
+enum FrameOverlay {
+    /// 歌詞トラック 1 本分の文字(同じトラックで重なったものは奥から順)
+    case text([LyricLayer])
+    /// エフェクト 1 つ(値の並びは ScreenEffectLayout)
+    case effect([Float])
 }
 
 /// エフェクトトラックのエフェクト 1 つ分の値の並び。GroundShaders.metal の groundScreenEffect とそろえる
@@ -79,10 +80,8 @@ struct GroundFrame {
     var scenes: [[Float]]
     /// 仕上げの値(GroundLayout の post の位置だけ使う)
     var post: [Float]
-    /// 重ねる歌詞(奥から順)
-    var texts: [LyricLayer] = []
-    /// 映像と歌詞を重ねた画面にかけるエフェクト(かける順。値の並びは ScreenEffectLayout)
-    var effects: [[Float]] = []
+    /// 映像の上に、下のトラックから順に重ねる歌詞とエフェクト
+    var overlays: [FrameOverlay] = []
 
     static let black = GroundFrame(scenes: [], post: GroundEvaluator.defaultPost)
 }
@@ -127,15 +126,6 @@ enum GroundEvaluator {
             }
         }
 
-        let effects = patch.effects.filter(\.isEnabled).prefix(GroundPatch.maxEffects)
-        values[GroundLayout.effectCount] = Float(effects.count)
-        for (index, effect) in effects.enumerated() {
-            let base = GroundLayout.effectBase + index * GroundLayout.effectStride
-            values[base] = effect.kind.shaderIndex
-            for (p, spec) in effect.kind.specs.prefix(4).enumerated() {
-                values[base + 1 + p] = Float(effect.parameters.value(spec).resolved(levels: levels))
-            }
-        }
         return values
     }
 

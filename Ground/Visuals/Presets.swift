@@ -29,22 +29,15 @@ private func layer(_ generator: GroundGenerator, _ palette: GroundPalette, _ par
     GroundLayer(generator: generator, palette: palette, parameters: parameters)
 }
 
-private func effect(_ kind: GroundEffectKind, _ parameters: ParameterValues = [:]) -> GroundEffect {
-    GroundEffect(kind: kind, parameters: parameters)
-}
-
 extension ScenePreset {
     static let all: [ScenePreset] = [
         // MARK: Chill
         ScenePreset(name: "Tide", category: .chill, patch: GroundPatch(
             layers: [layer(.gradients, .tide, ["scale": v(0.35), "speed": v(0.25), "warp": v(0.6)])],
-            effects: [effect(.glass, ["strips": v(0.35), "refraction": v(0.5), "shading": v(0.6)])],
             post: ["bloom": v(0.25), "grain": v(0.12)]
         )),
-        ScenePreset(name: "Sunset Glass", category: .chill, patch: GroundPatch(
+        ScenePreset(name: "Sunset Orb", category: .chill, patch: GroundPatch(
             layers: [layer(.orb, .sunset, ["size": react(.bass, 0.55, 0.7), "height": v(0.6), "softness": v(0.6)])],
-            effects: [effect(.glass, ["strips": v(0.55), "refraction": v(0.6), "direction": v(1), "shading": v(0.5)]),
-                      effect(.grain, ["amount": v(0.25)])],
             post: ["bloom": v(0.45), "vignette": v(0.4)]
         )),
         ScenePreset(name: "Liquid Ocean", category: .chill, patch: GroundPatch(
@@ -59,7 +52,6 @@ extension ScenePreset {
         )),
         ScenePreset(name: "Candy Clouds", category: .chill, patch: GroundPatch(
             layers: [layer(.gradients, .candy, ["scale": v(0.25), "speed": v(0.2), "warp": v(0.8), "detail": v(0.7)])],
-            effects: [effect(.distortion, ["amount": v(0.25), "frequency": v(0.2), "speed": v(0.2)])],
             post: ["bloom": v(0.2), "saturation": v(0.6)]
         )),
 
@@ -70,12 +62,10 @@ extension ScenePreset {
         )),
         ScenePreset(name: "Pulse Rings", category: .house, patch: GroundPatch(
             layers: [layer(.rings, .neon, ["count": v(0.35), "speed": v(0.35), "center": react(.bass, 0.2, 0.6), "softness": v(0.8)])],
-            effects: [effect(.fisheye, ["amount": v(0.65)])],
             post: ["bloom": v(0.55), "flash": react(.beat, 0, 0.12)]
         )),
         ScenePreset(name: "Disco Kaleido", category: .house, patch: GroundPatch(
             layers: [layer(.plasma, .rave, ["scale": v(0.35), "speed": v(0.3), "complexity": v(0.6)])],
-            effects: [effect(.kaleidoscope, ["segments": v(0.4), "zoom": react(.bass, 0.45, 0.6), "spin": v(0.15)])],
             post: ["bloom": v(0.4), "vignette": v(0.5)]
         )),
         ScenePreset(name: "Lava Lamp", category: .house, patch: GroundPatch(
@@ -84,7 +74,6 @@ extension ScenePreset {
         )),
         ScenePreset(name: "Golden Rays", category: .house, patch: GroundPatch(
             layers: [layer(.sunburst, .gold, ["rays": v(0.35), "speed": v(0.2), "softness": v(0.6), "core": react(.bass, 0.4, 0.9)])],
-            effects: [effect(.grain, ["amount": v(0.2)])],
             post: ["bloom": v(0.6), "vignette": v(0.5)]
         )),
 
@@ -99,7 +88,6 @@ extension ScenePreset {
         )),
         ScenePreset(name: "Strobe Bars", category: .techno, patch: GroundPatch(
             layers: [layer(.bars, .mono, ["count": v(0.15), "angle": v(0.5), "speed": v(0.4), "sharpness": v(1)])],
-            effects: [effect(.transform, ["spin": v(0.55)]), effect(.mirror, ["mode": v(0.9)])],
             post: ["bloom": v(0.3), "flash": react(.beat, 0, 0.3), "exposure": react(.bass, 0.35, 0.6)]
         )),
         ScenePreset(name: "Hex Grid", category: .techno, patch: GroundPatch(
@@ -108,12 +96,10 @@ extension ScenePreset {
         )),
         ScenePreset(name: "Cell Division", category: .techno, patch: GroundPatch(
             layers: [layer(.cells, .infrared, ["scale": v(0.35), "speed": v(0.4), "edge": react(.bass, 0.2, 0.6), "fill": v(0.3)])],
-            effects: [effect(.posterize, ["levels": v(0.5)])],
             post: ["bloom": v(0.35)]
         )),
         ScenePreset(name: "Acid Spiral", category: .techno, patch: GroundPatch(
             layers: [layer(.spiral, .acid, ["arms": v(0.35), "twist": v(0.5), "speed": v(0.4), "thickness": react(.bass, 0.3, 0.6)])],
-            effects: [effect(.swirl, ["amount": v(0.3), "radius": v(0.7), "speed": v(0.3)])],
             post: ["bloom": v(0.5), "chroma": react(.bass, 0.05, 0.4)]
         )),
 
@@ -124,41 +110,34 @@ extension ScenePreset {
         )),
         ScenePreset(name: "Halftone Sun", category: .retro, patch: GroundPatch(
             layers: [layer(.orb, .sunset, ["size": v(0.55), "height": v(0.55), "softness": v(0.7)])],
-            effects: [effect(.halftone, ["size": v(0.45), "amount": v(1), "angle": v(0.5)])],
             post: ["bloom": v(0.2), "grain": v(0.2)]
         )),
         ScenePreset(name: "Pixel Plasma", category: .retro, patch: GroundPatch(
             layers: [layer(.plasma, .neon, ["scale": v(0.3), "speed": v(0.35), "complexity": v(0.4)])],
-            effects: [effect(.pixelate, ["size": v(0.45)]), effect(.posterize, ["levels": v(0.25)])],
             post: ["scanlines": v(0.35), "bloom": v(0.3)]
         )),
         ScenePreset(name: "Sakura Tile", category: .retro, patch: GroundPatch(
             layers: [layer(.spiral, .sakura, ["arms": v(0.5), "twist": v(0.3), "speed": v(0.25), "thickness": v(0.5)])],
-            effects: [effect(.tile, ["count": v(0.2), "mirrored": v(1)])],
             post: ["bloom": v(0.3), "grain": v(0.2)]
         )),
 
         // MARK: Peak Time
         ScenePreset(name: "Inferno", category: .peak, patch: GroundPatch(
             layers: [layer(.marble, .lava, ["scale": v(0.45), "speed": v(0.45), "turbulence": v(0.8), "ridges": v(0.6)])],
-            effects: [effect(.ripple, ["amount": react(.bass, 0.1, 0.6), "frequency": v(0.3), "speed": v(0.5)])],
             post: ["bloom": v(0.7), "bloomThreshold": v(0.35), "exposure": react(.bass, 0.45, 0.65)]
         )),
         ScenePreset(name: "Prism", category: .peak, patch: GroundPatch(
             layers: [layer(.gradients, .rave, ["scale": v(0.5), "speed": v(0.4), "warp": v(0.7)]),
                      layer(.spiral, .mono, ["arms": v(0.6), "twist": v(0.6), "speed": v(0.5), "thickness": v(0.3)])],
             blendMode: .difference, layerMix: react(.bass, 0.2, 0.8),
-            effects: [effect(.kaleidoscope, ["segments": v(0.5), "spin": v(0.1)])],
             post: ["bloom": v(0.45), "chroma": v(0.2)]
         )),
         ScenePreset(name: "Infrared Tunnel", category: .peak, patch: GroundPatch(
             layers: [layer(.tunnel, .infrared, ["speed": v(0.7), "segments": v(0.5), "density": v(0.55), "fog": v(0.4)])],
-            effects: [effect(.fisheye, ["amount": v(0.8)])],
             post: ["bloom": v(0.6), "trails": v(0.5), "trailZoom": v(0.6), "flash": react(.beat, 0, 0.15)]
         )),
         ScenePreset(name: "Chrome Liquid", category: .peak, patch: GroundPatch(
             layers: [layer(.marble, .chrome, ["scale": v(0.35), "speed": v(0.35), "turbulence": v(0.7), "ridges": v(0.85)])],
-            effects: [effect(.glass, ["strips": v(0.25), "refraction": react(.bass, 0.3, 0.8), "shading": v(0.7)])],
             post: ["bloom": v(0.5), "contrast": v(0.6)]
         )),
         ScenePreset(name: "Deep Space", category: .peak, patch: GroundPatch(

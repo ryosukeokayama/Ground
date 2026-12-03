@@ -53,35 +53,20 @@ final class TimelineStore {
 
     // MARK: - トラック
 
-    /// トラックを足す。エフェクトトラックはメインの映像トラック(below、なければ選択中のリージョンのトラックか最後の映像トラック)の
-    /// 下、すでに並んでいるエフェクトトラックのさらに下に入れる
+    /// トラックを足す。重ねる順は下のトラックから上へ(上のトラックほど手前)なので、
+    /// 新しいトラックは above のすぐ上、なければいちばん上に入れる
     @discardableResult
-    func addTrack(kind: LaneKind, name: String? = nil, below anchor: Track.ID? = nil) -> Track.ID {
+    func addTrack(kind: LaneKind, name: String? = nil, above anchor: Track.ID? = nil) -> Track.ID {
         let count = tracks.filter { $0.kind == kind }.count + 1
         let track = Track(name: name ?? "\(kind.title) \(count)", lanes: [Lane(kind: kind)])
-        guard kind == .effect, var index = effectInsertionIndex(below: anchor) else {
-            tracks.append(track)
-            return track.id
-        }
-        while index < tracks.count, tracks[index].kind == .effect { index += 1 }
+        let index = anchor.flatMap { id in tracks.firstIndex { $0.id == id } } ?? 0
         tracks.insert(track, at: index)
         return track.id
     }
 
-    /// エフェクトトラックを入れ始める位置(メインのトラックのすぐ下)
-    private func effectInsertionIndex(below anchor: Track.ID?) -> Int? {
-        let selectedTrack = selectedRegions.first.flatMap { entry in
-            tracks.first { track in track.lanes.contains { $0.id == entry.laneID } }?.id
-        }
-        for id in [anchor, selectedTrack].compactMap({ $0 }) {
-            if let index = tracks.firstIndex(where: { $0.id == id }), tracks[index].kind != .text { return index + 1 }
-        }
-        return tracks.lastIndex { $0.kind == .visual }.map { $0 + 1 }
-    }
-
-    /// 新規プロジェクトのトラック(映像 1 本・歌詞 1 本)
+    /// 新規プロジェクトのトラック(上から 歌詞 1 本・映像 1 本。映像がいちばん下)
     static var defaultTracks: [Track] {
-        [Track(name: "Visual 1", lanes: [Lane(kind: .visual)]), Track(name: "Lyrics 1", lanes: [Lane(kind: .text)])]
+        [Track(name: "Lyrics 1", lanes: [Lane(kind: .text)]), Track(name: "Visual 1", lanes: [Lane(kind: .visual)])]
     }
 
     func renameTrack(_ id: Track.ID, to name: String) {

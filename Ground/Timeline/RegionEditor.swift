@@ -42,8 +42,8 @@ struct RegionTimingSection: View {
     }
 }
 
-/// 映像トラックのリージョンの編集画面。Tidy TL と同じく、まず Controls で模様と色(グラデーション)を決め、
-/// Effects タブの Add Effect でエフェクトを重ねていく。Finish は画面全体の仕上げ(Ground で追加)
+/// 映像トラックのリージョンの編集画面。Controls で背景(グラデーションか無色)・模様・色を決め、Finish で仕上げをかける。
+/// エフェクトはこのリージョンではなく、エフェクトトラックに置いてかける
 struct VisualRegionEditor: View {
     let regionID: Region.ID
     @Environment(TimelineStore.self) private var timeline
@@ -52,12 +52,11 @@ struct VisualRegionEditor: View {
     @State private var layerIndex = 0
 
     enum Tab: String, CaseIterable, Identifiable {
-        case controls, effects, finish
+        case controls, finish
         var id: Self { self }
         var title: String {
             switch self {
             case .controls: "Controls"
-            case .effects: "Effects"
             case .finish: "Finish"
             }
         }
@@ -82,7 +81,6 @@ struct VisualRegionEditor: View {
                 VStack(alignment: .leading, spacing: 14) {
                     switch tab {
                     case .controls: controls
-                    case .effects: effects
                     case .finish: finish
                     }
                     RegionTimingSection(regionID: regionID)
@@ -119,16 +117,6 @@ struct VisualRegionEditor: View {
         Binding(
             get: { layer.wrappedValue.parameters.value(spec) },
             set: { layer.wrappedValue.parameters[spec.key] = $0 }
-        )
-    }
-
-    private func effectParameter(_ effectID: GroundEffect.ID, _ spec: ParameterSpec) -> Binding<GroundParameter> {
-        Binding(
-            get: { patch.wrappedValue.effects.first { $0.id == effectID }?.parameters.value(spec) ?? GroundParameter(value: spec.defaultValue) },
-            set: { value in
-                guard let index = patch.wrappedValue.effects.firstIndex(where: { $0.id == effectID }) else { return }
-                patch.wrappedValue.effects[index].parameters[spec.key] = value
-            }
         )
     }
 
@@ -290,61 +278,6 @@ struct VisualRegionEditor: View {
             .buttonStyle(.borderless)
             .disabled(!canRemove)
         }
-    }
-
-    // MARK: - Effects
-
-    @ViewBuilder
-    private var effects: some View {
-        let current = patch.wrappedValue
-        if current.effects.isEmpty {
-            Text("Add Glass, Kaleidoscope, Distortion and more on top of the generator to build the look.")
-                .foregroundStyle(.secondary)
-        }
-        ForEach(Array(current.effects.enumerated()), id: \.element.id) { index, effect in
-            InspectorSection(title: effect.kind.title, systemImage: effect.kind.systemImage) {
-                HStack(spacing: 6) {
-                    Toggle("On", isOn: Binding(
-                        get: { effect.isEnabled },
-                        set: { isOn in
-                            guard let i = patch.wrappedValue.effects.firstIndex(where: { $0.id == effect.id }) else { return }
-                            patch.wrappedValue.effects[i].isEnabled = isOn
-                        }
-                    ))
-                    .toggleStyle(.switch)
-                    .controlSize(.mini)
-                    Spacer()
-                    Button("Move Up", systemImage: "chevron.up") { moveEffect(effect.id, by: -1) }
-                        .disabled(index == 0)
-                    Button("Move Down", systemImage: "chevron.down") { moveEffect(effect.id, by: 1) }
-                        .disabled(index == current.effects.count - 1)
-                    Button("Remove", systemImage: "trash") { patch.wrappedValue.effects.removeAll { $0.id == effect.id } }
-                }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-                ForEach(effect.kind.specs) { spec in
-                    ParameterRow(title: spec.title, parameter: effectParameter(effect.id, spec))
-                }
-            }
-        }
-        Menu("Add Effect") {
-            ForEach(GroundEffectKind.allCases) { kind in
-                Button(kind.title, systemImage: kind.systemImage) {
-                    patch.wrappedValue.effects.append(GroundEffect(kind: kind))
-                }
-            }
-        }
-        .fixedSize()
-        .disabled(current.effects.count >= GroundPatch.maxEffects)
-    }
-
-    private func moveEffect(_ id: GroundEffect.ID, by offset: Int) {
-        var effects = patch.wrappedValue.effects
-        guard let index = effects.firstIndex(where: { $0.id == id }) else { return }
-        let target = index + offset
-        guard effects.indices.contains(target) else { return }
-        effects.swapAt(index, target)
-        patch.wrappedValue.effects = effects
     }
 
     // MARK: - Finish

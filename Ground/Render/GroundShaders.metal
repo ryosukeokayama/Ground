@@ -20,9 +20,6 @@ constant int kLayerMix = 5;
 constant int kSamples = 6;
 constant int kLayerBase = 8;
 constant int kLayerStride = 48;
-constant int kEffectCount = 104;
-constant int kEffectBase = 105;
-constant int kEffectStride = 5;
 constant int kBloom = 148;
 constant int kBloomThreshold = 149;
 constant int kBloomRadius = 150;
@@ -37,10 +34,6 @@ constant int kExposure = 158;
 constant int kContrast = 159;
 constant int kSaturation = 160;
 constant int kFlash = 161;
-constant int kGlassRefraction = 164;
-constant int kGlassFrost = 165;
-constant int kHasSolidText = 166;
-constant int kHasGlassText = 167;
 
 constexpr sampler linearClamp(filter::linear, address::clamp_to_edge);
 
@@ -424,133 +417,15 @@ static float3 blendLayers(float3 a, float3 b, int mode, float amount) {
 
 // MARK: - シーン
 
-/// 1 点(サブピクセル)の色。座標を変えるエフェクト → 模様 → 色を変えるエフェクト
+/// 1 点(サブピクセル)の色。レイヤーを描いて重ねる(エフェクトはエフェクトトラックで画面全体にかける)
 static float3 shadePoint(constant float *v, float2 p, float2 pixel, float time, float aspect, float height) {
-    float2 screen = p;
-    float shade = 1.0;
-    int effectCount = min(int(v[kEffectCount]), 8);
-
-    // 座標を変えるエフェクト。上から順にかけた見た目になるよう、下のエフェクトから座標を戻す
-    for (int i = effectCount - 1; i >= 0; i--) {
-        constant float *e = v + kEffectBase + i * kEffectStride;
-        int kind = int(e[0]);
-        float a = e[1], b = e[2], c = e[3], d = e[4];
-        if (kind == 0) {
-            // Glass
-            float strips = mix(3.0, 40.0, a);
-            bool horizontal = c > 0.5;
-            float coordinate = horizontal ? p.y : p.x;
-            float s = (coordinate + 10.0) * strips;
-            float f = fract(s);
-            float bent = (floor(s) + 0.5 + (f - 0.5) * mix(1.0, -1.6, b)) / strips - 10.0;
-            float slide = (f - 0.5) * b * 0.15;
-            if (horizontal) { p = float2(p.x + slide, bent); } else { p = float2(bent, p.y + slide); }
-            float edge = pow(abs(f - 0.5) * 2.0, 2.0);
-            shade *= mix(1.0, 1.15 - edge * 0.75, d);
-        } else if (kind == 1) {
-            // Distortion
-            float amount = a * 0.35;
-            float frequency = mix(1.0, 14.0, b);
-            float speed = c * 3.0;
-            p += amount * float2(sin(p.y * frequency + time * speed), cos(p.x * frequency * 0.83 + time * speed * 0.77));
-        } else if (kind == 2) {
-            // Kaleidoscope
-            float segments = floor(mix(2.0, 12.0, a));
-            float rotation = b * TAU + time * d * 1.5;
-            float zoom = mix(0.4, 2.5, c);
-            float r = length(p);
-            float sector = TAU / segments;
-            float angle = atan2(p.y, p.x) + rotation;
-            angle = fmod(angle + 20.0 * PI, sector);
-            angle = abs(angle - sector * 0.5);
-            p = r * zoom * float2(cos(angle), sin(angle));
-        } else if (kind == 5) {
-            // Mirror: 左右 / 上下 / 四方
-            float offset = b * 0.5;
-            if (a < 0.34) { p.x = abs(p.x) - offset; }
-            else if (a < 0.67) { p.y = abs(p.y) - offset; }
-            else { p = abs(p) - offset; }
-        } else if (kind == 6) {
-            // Pixelate
-            float cells = mix(160.0, 8.0, a);
-            p = (floor(p * cells) + 0.5) / cells;
-        } else if (kind == 7) {
-            // Swirl
-            float radius = mix(0.1, 1.2, b);
-            float r = length(p);
-            float w = max(1.0 - r / radius, 0.0);
-            float angle = a * 8.0 * w * w * (1.0 + 0.6 * sin(time * c * 3.0));
-            p = rotate2(p, angle);
-        } else if (kind == 8) {
-            // Tile
-            float count = floor(mix(1.0, 8.0, a)) + 1.0;
-            float2 q = p * count + 0.5;
-            float2 cell = floor(q);
-            float2 f = q - cell - 0.5;
-            if (b > 0.5) {
-                if (fmod(abs(cell.x), 2.0) >= 1.0) { f.x = -f.x; }
-                if (fmod(abs(cell.y), 2.0) >= 1.0) { f.y = -f.y; }
-            }
-            p = f;
-        } else if (kind == 9) {
-            // Transform
-            float zoom = exp2(mix(-2.0, 2.0, a));
-            float angle = b * TAU + time * (c - 0.5) * 4.0;
-            p.y += (d - 0.5);
-            p = rotate2(p, angle) / zoom;
-        } else if (kind == 10) {
-            // Fisheye(50% でそのまま、上げると膨らむ・下げるとすぼむ)
-            float k = (a - 0.5) * 3.0;
-            p /= max(1.0 + k * dot(p, p), 0.2);
-        } else if (kind == 14) {
-            // Ripple
-            float r = length(p);
-            float wave = sin(r * mix(5.0, 60.0, b) - time * c * 10.0);
-            p += normalize(p + float2(0.0001, 0.0)) * wave * a * 0.06;
-        }
-    }
-
-    // レイヤー
     int layerCount = clamp(int(v[kLayerCount]), 1, 2);
     float3 color = renderLayer(v, 0, p, time, aspect);
     if (layerCount > 1) {
         float3 second = renderLayer(v, 1, p, time, aspect);
         color = blendLayers(color, second, int(v[kBlendMode]), v[kLayerMix]);
     }
-
-    // 色を変えるエフェクト
-    for (int i = 0; i < effectCount; i++) {
-        constant float *e = v + kEffectBase + i * kEffectStride;
-        int kind = int(e[0]);
-        float a = e[1], b = e[2], c = e[3];
-        if (kind == 3) {
-            // Invert(見た目の明るさで反転)
-            float3 display = linearToSRGB(saturate(color));
-            color = mix(color, srgbToLinear(1.0 - display), a);
-        } else if (kind == 4) {
-            float grain = hash21(pixel + fract(time * 13.7) * 100.0) - 0.5;
-            color = max(color + grain * a * 0.25, 0.0);
-        } else if (kind == 11) {
-            // Posterize
-            float levels = floor(mix(2.0, 12.0, a));
-            float3 display = linearToSRGB(saturate(color));
-            color = srgbToLinear(floor(display * levels + 0.5) / levels);
-        } else if (kind == 12) {
-            color = hueRotate(color, a + time * b * 0.25);
-        } else if (kind == 13) {
-            // Halftone
-            float cells = mix(140.0, 20.0, a);
-            float2 q = rotate2(screen, (c - 0.5) * PI * 0.5) * cells;
-            float2 f = fract(q) - 0.5;
-            float luminance = dot(color, float3(0.2126, 0.7152, 0.0722));
-            float radius = sqrt(saturate(linearToSRGB(float3(luminance)).x)) * 0.62;
-            float aa = cells / height * 1.5;
-            float dotMask = 1.0 - smoothstep(radius - aa, radius + aa, length(f));
-            float peak = max(max(color.r, color.g), max(color.b, 0.0001));
-            color = mix(color, color / peak * dotMask, b);
-        }
-    }
-    return color * shade;
+    return color;
 }
 
 kernel void groundScene(texture2d<float, access::write> output [[texture(0)]],
@@ -671,8 +546,6 @@ static float3 softShoulder(float3 c) {
 kernel void groundComposite(texture2d<float, access::sample> scene [[texture(0)]],
                             texture2d<float, access::sample> bloom [[texture(1)]],
                             texture2d<float, access::write> output [[texture(2)]],
-                            texture2d<float, access::sample> solidText [[texture(3)]],
-                            texture2d<float, access::sample> glassText [[texture(4)]],
                             constant float *v [[buffer(0)]],
                             constant float &frameIndex [[buffer(1)]],
                             uint2 gid [[thread_position_in_grid]]) {
@@ -696,32 +569,6 @@ kernel void groundComposite(texture2d<float, access::sample> scene [[texture(0)]
 
     color += bloom.sample(linearClamp, uv).rgb * v[kBloom] * 1.6;
 
-    // ガラスの文字: 形の傾きで後ろの映像を屈折させ、すりガラス状にぼかして色を薄く乗せ、縁を光らせる
-    if (v[kHasGlassText] > 0.5) {
-        float mask = glassText.sample(linearClamp, uv).a;
-        float r = 0.006;
-        float2 px = float2(r / aspect, 0.0), py = float2(0.0, r);
-        float right = glassText.sample(linearClamp, uv + px).a, left = glassText.sample(linearClamp, uv - px).a;
-        float down = glassText.sample(linearClamp, uv + py).a, up = glassText.sample(linearClamp, uv - py).a;
-        float2 gradient = float2(right - left, down - up);
-        if (mask > 0.001 || length(gradient) > 0.001) {
-            float2 bent = uv - gradient * v[kGlassRefraction] * 0.035;
-            float frost = v[kGlassFrost] * 0.012;
-            float3 behind = scene.sample(linearClamp, bent).rgb * 0.2;
-            for (int i = 0; i < 8; i++) {
-                float angle = float(i) * (TAU / 8.0);
-                behind += scene.sample(linearClamp, bent + float2(cos(angle) / aspect, sin(angle)) * frost).rgb * 0.1;
-            }
-            float4 tintSample = glassText.sample(linearClamp, uv);
-            float3 tint = srgbToLinear(tintSample.rgb / max(tintSample.a, 0.001));
-            float3 glassColor = behind * mix(float3(1.0), tint, 0.35) * 1.08 + tint * 0.06;
-            // 左上から光が当たっているように縁を光らせる
-            float edge = saturate(dot(gradient, float2(-0.7, -0.7))) * 1.4 + length(gradient) * 0.25;
-            glassColor += edge;
-            color = mix(color, glassColor, saturate(mask));
-        }
-    }
-
     color *= exp2((v[kExposure] - 0.5) * 3.0);
 
     float luminance = dot(color, float3(0.2126, 0.7152, 0.0722));
@@ -732,12 +579,6 @@ kernel void groundComposite(texture2d<float, access::sample> scene [[texture(0)]
     float contrast = exp2((v[kContrast] - 0.5) * 2.0);
     display = (display - 0.5) * contrast + 0.5;
     display = mix(display, float3(1.0), v[kFlash]);
-
-    // 塗り・縁取りの文字(sRGB・乗算済み)
-    if (v[kHasSolidText] > 0.5) {
-        float4 text = solidText.sample(linearClamp, uv);
-        display = display * (1.0 - text.a) + text.rgb;
-    }
 
     float2 centered = (uv - 0.5) * float2(aspect, 1.0);
     float vignette = smoothstep(1.1, 0.25, length(centered) * 1.2);
@@ -761,7 +602,7 @@ kernel void groundComposite(texture2d<float, access::sample> scene [[texture(0)]
 
 /// エフェクトトラックのエフェクト 1 つ(画面全体にかける)。入力と出力は表示用(sRGB)の値。
 /// 値の並びは GroundFrame.swift の ScreenEffectLayout とそろえる
-/// [0] 種類(0 Flash, 1 Segment Flash, 2 Hue Invert, 3 Glass, 4 Distort) [1] 強さ [2] 白黒・模様・向き
+/// [0] 種類(0 Flash, 1 Segment Flash, 2 Hue Invert, 3 Glass, 4 Distort, 5 Noise) [1] 強さ [2] 白黒・模様・向き
 /// [3..6] 分割した場所(x, y, 幅, 高さ) [7] 時刻(秒) [8] 細かさ [9] 速さ
 kernel void groundScreenEffect(texture2d<float, access::sample> source [[texture(0)]],
                                texture2d<float, access::write> output [[texture(1)]],
@@ -842,7 +683,7 @@ kernel void groundScreenEffect(texture2d<float, access::sample> source [[texture
         glass *= 1.0 + dot(normal, float2(-0.6, -0.6)) * 0.35;
         glass += (1.0 - smoothstep(0.0, 0.05, edge)) * 0.18;
         color = mix(color, glass, amount);
-    } else {
+    } else if (kind == 4) {
         // 歪み
         float freq = mix(2.0, 30.0, scale);
         float t = time * mix(0.2, 4.0, speed);
@@ -871,6 +712,90 @@ kernel void groundScreenEffect(texture2d<float, access::sample> source [[texture
             warped = 0.5 + (uv - 0.5) * (1.0 - strength * 2.5 * pulse);
         }
         color = source.sample(linearClamp, warped).rgb;
+    } else {
+        // ノイズ
+        float2 pixel = float2(gid);
+        if (variant == 0) {
+            // 粒子(色付きのフィルムグレイン)。細かさで粒の大きさを変える
+            float2 cell = floor(pixel / mix(1.0, 4.0, scale));
+            float seed = fract(time * 7.31) * 311.0;
+            float3 grain = float3(hash21(cell * 0.731 + seed), hash21(cell * 0.913 + seed + 17.0), hash21(cell * 1.173 + seed + 41.0)) - 0.5;
+            color += grain * amount * 0.4;
+        } else if (variant == 1) {
+            // 砂嵐
+            float2 cell = floor(pixel / mix(1.0, 4.0, scale));
+            float snow = hash21(cell * 0.618 + floor(time * 60.0) * 13.1);
+            color = mix(color, float3(snow), amount * 0.7);
+        } else if (variant == 2) {
+            // グリッチ: 横の帯をずらし、ずれた所だけ色を分ける
+            float bands = mix(8.0, 60.0, scale);
+            float band = floor(uv.y * bands);
+            float tick = floor(time * mix(4.0, 30.0, speed));
+            float pick = hash21(float2(band, tick));
+            if (pick > 1.0 - amount * 0.6) {
+                float shift = (hash21(float2(band * 1.7, tick + 3.0)) - 0.5) * 0.25 * amount;
+                float split = 0.01 * amount;
+                color.r = source.sample(linearClamp, uv + float2(shift + split, 0.0)).r;
+                color.g = source.sample(linearClamp, uv + float2(shift, 0.0)).g;
+                color.b = source.sample(linearClamp, uv + float2(shift - split, 0.0)).b;
+            }
+        } else {
+            // VHS: 走査線と、ゆっくり流れる明るい帯
+            float period = max(2.0, height / mix(540.0, 120.0, scale));
+            color *= 1.0 - amount * 0.45 * (0.5 + 0.5 * cos(TAU * pixel.y / period));
+            float roll = fract(uv.y - time * mix(0.05, 0.6, speed));
+            color += smoothstep(0.08, 0.0, abs(roll - 0.5)) * amount * 0.12;
+        }
+    }
+    output.write(float4(saturate(color), 1.0), gid);
+}
+
+// MARK: - 歌詞
+
+/// 歌詞トラック 1 本分の文字を重ねる。入力と出力は表示用(sRGB)の値。
+/// ガラスの文字は形の傾きで後ろの絵を屈折させ、すりガラス状にぼかして色を薄く乗せ、縁を光らせる。
+/// 塗り・縁取りの文字(sRGB・乗算済み)はその上に重ねる。
+/// t: [0] 塗りの文字があるか [1] ガラスの文字があるか [2] 屈折 [3] すりガラス
+kernel void groundText(texture2d<float, access::sample> source [[texture(0)]],
+                       texture2d<float, access::write> output [[texture(1)]],
+                       texture2d<float, access::sample> solidText [[texture(2)]],
+                       texture2d<float, access::sample> glassText [[texture(3)]],
+                       constant float *t [[buffer(0)]],
+                       uint2 gid [[thread_position_in_grid]]) {
+    float width = float(output.get_width());
+    float height = float(output.get_height());
+    if (float(gid.x) >= width || float(gid.y) >= height) { return; }
+    float aspect = width / height;
+    float2 uv = (float2(gid) + 0.5) / float2(width, height);
+    float3 color = source.sample(linearClamp, uv).rgb;
+
+    if (t[1] > 0.5) {
+        float mask = glassText.sample(linearClamp, uv).a;
+        float r = 0.006;
+        float2 px = float2(r / aspect, 0.0), py = float2(0.0, r);
+        float right = glassText.sample(linearClamp, uv + px).a, left = glassText.sample(linearClamp, uv - px).a;
+        float down = glassText.sample(linearClamp, uv + py).a, up = glassText.sample(linearClamp, uv - py).a;
+        float2 gradient = float2(right - left, down - up);
+        if (mask > 0.001 || length(gradient) > 0.001) {
+            float2 bent = uv - gradient * t[2] * 0.035;
+            float frost = t[3] * 0.012;
+            float3 behind = source.sample(linearClamp, bent).rgb * 0.2;
+            for (int i = 0; i < 8; i++) {
+                float angle = float(i) * (TAU / 8.0);
+                behind += source.sample(linearClamp, bent + float2(cos(angle) / aspect, sin(angle)) * frost).rgb * 0.1;
+            }
+            float4 tintSample = glassText.sample(linearClamp, uv);
+            float3 tint = tintSample.rgb / max(tintSample.a, 0.001);
+            float3 glass = behind * mix(float3(1.0), tint, 0.35) * 1.06 + tint * 0.05;
+            // 左上から光が当たっているように縁を光らせる
+            float edge = saturate(dot(gradient, float2(-0.7, -0.7))) * 0.9 + length(gradient) * 0.2;
+            glass += edge;
+            color = mix(color, glass, saturate(mask));
+        }
+    }
+    if (t[0] > 0.5) {
+        float4 text = solidText.sample(linearClamp, uv);
+        color = color * (1.0 - text.a) + text.rgb;
     }
     output.write(float4(saturate(color), 1.0), gid);
 }

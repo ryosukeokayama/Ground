@@ -14,18 +14,20 @@ final class GroundRenderer {
     private let blurPipeline: MTLComputePipelineState
     private let compositePipeline: MTLComputePipelineState
     private let screenEffectPipeline: MTLComputePipelineState
+    private let textPipeline: MTLComputePipelineState
 
     /// 途中の絵(リニアの HDR)
     private var sceneTextures: [MTLTexture] = []
     private var historyTextures: [MTLTexture] = []
     private var bloomTextures: [MTLTexture] = []
-    /// エフェクトトラックのエフェクトをかけるときの、仕上げ後の絵(交互に使う)
+    /// 歌詞・エフェクトを重ねるときの、仕上げ後の絵(交互に使う)
     private var effectTextures: [MTLTexture] = []
     private var size = (width: 0, height: 0)
     private var historyIndex = 0
     private var historyIsValid = false
     private var frameIndex: Float = 0
-    private let text: TextRasterizer
+    /// 歌詞トラックごとの文字(同じコマに出ている歌詞トラックの順に使う)
+    private var textRasterizers: [TextRasterizer] = []
     /// 文字がないときに渡す透明の 1 ピクセル
     private let emptyTexture: MTLTexture?
 
@@ -45,7 +47,7 @@ final class GroundRenderer {
         blurPipeline = try pipeline("groundBlur")
         compositePipeline = try pipeline("groundComposite")
         screenEffectPipeline = try pipeline("groundScreenEffect")
-        text = TextRasterizer(device: device)
+        textPipeline = try pipeline("groundText")
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 1, height: 1, mipmapped: false)
         descriptor.usage = [.shaderRead]
         descriptor.storageMode = .shared
@@ -110,35 +112,49 @@ final class GroundRenderer {
             blur(encoder, from: bloomTextures[1], to: bloomTextures[0], direction: SIMD2(0, 1), spacing: spacing)
         }
 
-        // 4. 仕上げと文字
-        text.update(frame.texts, width: width, height: height)
-        var post = frame.post
-        post[GroundLayout.hasSolidText] = text.hasSolid ? 1 : 0
-        post[GroundLayout.hasGlassText] = text.hasGlass ? 1 : 0
+        // 4. 仕上げ。歌詞・エフェクトを重ねるときは途中の絵に描き、重ねるたびに交互に描いて最後に target へ書く
+        let overlays = effectTextures.count == 2 ? frame.overlays : []
         encoder.setComputePipelineState(compositePipeline)
         encoder.setTexture(trailed, index: 0)
         encoder.setTexture(bloomTextures[0], index: 1)
-        // エフェクトがあるときは途中の絵に描き、エフェクトを順にかけて最後に target へ書く
-        let effects = effectTextures.count == 2 ? frame.effects : []
-        encoder.setTexture(effects.isEmpty ? target : effectTextures[0], index: 2)
-        encoder.setTexture(text.hasSolid ? text.solid : emptyTexture, index: 3)
-        encoder.setTexture(text.hasGlass ? text.glass : emptyTexture, index: 4)
-        setValues(post, encoder: encoder, index: 0)
+        encoder.setTexture(overlays.isEmpty ? target : effectTextures[0], index: 2)
+        setValues(frame.post, encoder: encoder, index: 0)
         frameIndex += 1
         if frameIndex > 100_000 { frameIndex = 0 }
         encoder.setBytes(&frameIndex, length: MemoryLayout<Float>.size, index: 1)
         dispatch(encoder, compositePipeline, width: width, height: height)
 
-        // 5. エフェクトトラック(下のトラックから順に。上のトラックほど手前にかかる)
-        for (index, values) in effects.enumerated() {
-            let isLast = index == effects.count - 1
-            encoder.setComputePipelineState(screenEffectPipeline)
-            encoder.setTexture(effectTextures[index % 2], index: 0)
-            encoder.setTexture(isLast ? target : effectTextures[1 - index % 2], index: 1)
-            values.withUnsafeBytes { bytes in
-                encoder.setBytes(bytes.baseAddress!, length: bytes.count, index: 0)
+        // 5. 歌詞トラックとエフェクトトラック(下のトラックから順に。上のトラックほど手前)
+        var textIndex = 0
+        for (index, overlay) in overlays.enumerated() {
+            let source = effectTextures[index % 2]
+            let destination = index == overlays.count - 1 ? target : effectTextures[1 - index % 2]
+            switch overlay {
+            case .text(let layers):
+                if textRasterizers.count <= textIndex { textRasterizers.append(TextRasterizer(device: device)) }
+                let text = textRasterizers[textIndex]
+                textIndex += 1
+                text.update(layers, width: width, height: height)
+                // ガラスの屈折・すりガラス具合は、いちばん手前のガラスの文字に合わせる
+                let glass = layers.last(where: { $0.text.style == .glass })?.text
+                var values: [Float] = [text.hasSolid ? 1 : 0, text.hasGlass ? 1 : 0,
+                                       Float(glass?.refraction ?? 0), Float(glass?.frost ?? 0)]
+                encoder.setComputePipelineState(textPipeline)
+                encoder.setTexture(source, index: 0)
+                encoder.setTexture(destination, index: 1)
+                encoder.setTexture(text.hasSolid ? text.solid : emptyTexture, index: 2)
+                encoder.setTexture(text.hasGlass ? text.glass : emptyTexture, index: 3)
+                encoder.setBytes(&values, length: MemoryLayout<Float>.size * values.count, index: 0)
+                dispatch(encoder, textPipeline, width: width, height: height)
+            case .effect(let values):
+                encoder.setComputePipelineState(screenEffectPipeline)
+                encoder.setTexture(source, index: 0)
+                encoder.setTexture(destination, index: 1)
+                values.withUnsafeBytes { bytes in
+                    encoder.setBytes(bytes.baseAddress!, length: bytes.count, index: 0)
+                }
+                dispatch(encoder, screenEffectPipeline, width: width, height: height)
             }
-            dispatch(encoder, screenEffectPipeline, width: width, height: height)
         }
         encoder.endEncoding()
     }

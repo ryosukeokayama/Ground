@@ -46,6 +46,12 @@ struct EffectRegionEditor: View {
                             }
                             slider("Scale", value: effect.scale)
                             slider("Speed", value: effect.speed)
+                        case .noise:
+                            Picker("Style", selection: effect.noiseStyle) {
+                                ForEach(NoiseStyle.allCases) { Text($0.title).tag($0) }
+                            }
+                            slider("Size", value: effect.scale)
+                            slider("Speed", value: effect.speed)
                         }
                     }
                     RegionTimingSection(regionID: regionID)
@@ -119,6 +125,7 @@ struct EffectRegionEditor: View {
         case .hueInvert: "Flips the colors to the opposite hue when the chosen sound gets louder than the threshold."
         case .glass: "Looks through ribbed or patterned glass."
         case .distort: "Bends the picture with waves, ripples or a swirl."
+        case .noise: "Adds film grain, TV static, glitches or VHS lines."
         }
     }
 }
