@@ -13,11 +13,14 @@ final class GroundRenderer {
     private let prefilterPipeline: MTLComputePipelineState
     private let blurPipeline: MTLComputePipelineState
     private let compositePipeline: MTLComputePipelineState
+    private let screenEffectPipeline: MTLComputePipelineState
 
     /// 途中の絵(リニアの HDR)
     private var sceneTextures: [MTLTexture] = []
     private var historyTextures: [MTLTexture] = []
     private var bloomTextures: [MTLTexture] = []
+    /// エフェクトトラックのエフェクトをかけるときの、仕上げ後の絵(交互に使う)
+    private var effectTextures: [MTLTexture] = []
     private var size = (width: 0, height: 0)
     private var historyIndex = 0
     private var historyIsValid = false
@@ -41,6 +44,7 @@ final class GroundRenderer {
         prefilterPipeline = try pipeline("groundBloomPrefilter")
         blurPipeline = try pipeline("groundBlur")
         compositePipeline = try pipeline("groundComposite")
+        screenEffectPipeline = try pipeline("groundScreenEffect")
         text = TextRasterizer(device: device)
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 1, height: 1, mipmapped: false)
         descriptor.usage = [.shaderRead]
@@ -114,7 +118,9 @@ final class GroundRenderer {
         encoder.setComputePipelineState(compositePipeline)
         encoder.setTexture(trailed, index: 0)
         encoder.setTexture(bloomTextures[0], index: 1)
-        encoder.setTexture(target, index: 2)
+        // エフェクトがあるときは途中の絵に描き、エフェクトを順にかけて最後に target へ書く
+        let effects = effectTextures.count == 2 ? frame.effects : []
+        encoder.setTexture(effects.isEmpty ? target : effectTextures[0], index: 2)
         encoder.setTexture(text.hasSolid ? text.solid : emptyTexture, index: 3)
         encoder.setTexture(text.hasGlass ? text.glass : emptyTexture, index: 4)
         setValues(post, encoder: encoder, index: 0)
@@ -122,6 +128,18 @@ final class GroundRenderer {
         if frameIndex > 100_000 { frameIndex = 0 }
         encoder.setBytes(&frameIndex, length: MemoryLayout<Float>.size, index: 1)
         dispatch(encoder, compositePipeline, width: width, height: height)
+
+        // 5. エフェクトトラック(下のトラックから順に。上のトラックほど手前にかかる)
+        for (index, values) in effects.enumerated() {
+            let isLast = index == effects.count - 1
+            encoder.setComputePipelineState(screenEffectPipeline)
+            encoder.setTexture(effectTextures[index % 2], index: 0)
+            encoder.setTexture(isLast ? target : effectTextures[1 - index % 2], index: 1)
+            values.withUnsafeBytes { bytes in
+                encoder.setBytes(bytes.baseAddress!, length: bytes.count, index: 0)
+            }
+            dispatch(encoder, screenEffectPipeline, width: width, height: height)
+        }
         encoder.endEncoding()
     }
 
@@ -139,6 +157,7 @@ final class GroundRenderer {
         sceneTextures = [make(width, height), make(width, height)].compactMap { $0 }
         historyTextures = [make(width, height), make(width, height)].compactMap { $0 }
         bloomTextures = [make(width / 2, height / 2), make(width / 2, height / 2)].compactMap { $0 }
+        effectTextures = [make(width, height), make(width, height)].compactMap { $0 }
         historyIsValid = false
     }
 

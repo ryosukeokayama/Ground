@@ -166,9 +166,6 @@ final class ProjectStore {
             cycleEndBeat: transport.cycleEndBeat,
             tracks: timeline.tracks,
             tempoPoints: transport.tempoPoints,
-            flashPoints: transport.flashPoints,
-            flashMode: transport.flashMode,
-            flashStrength: transport.flashStrength,
             audio: audio.reference,
             barCount: transport.barCount
         )
@@ -179,9 +176,6 @@ final class ProjectStore {
         timeline.load(tracks: file.tracks)
         transport.bpm = file.bpm
         transport.tempoPoints = file.tempoPoints
-        transport.flashPoints = file.flashPoints
-        transport.flashMode = file.flashMode
-        transport.flashStrength = file.flashStrength
         audio.apply(file.audio)
         transport.beatsPerBar = file.beatsPerBar
         transport.beatUnit = file.beatUnit
@@ -237,9 +231,6 @@ final class ProjectStore {
         timeline.restore(tracks: file.tracks)
         transport.bpm = file.bpm
         transport.tempoPoints = file.tempoPoints
-        transport.flashPoints = file.flashPoints
-        transport.flashMode = file.flashMode
-        transport.flashStrength = file.flashStrength
         transport.beatsPerBar = file.beatsPerBar
         transport.beatUnit = file.beatUnit
         transport.isCycleEnabled = file.isCycleEnabled

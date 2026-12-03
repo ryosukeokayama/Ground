@@ -15,7 +15,7 @@ struct ExportMovieSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Export Movie")
                 .font(.headline)
-            Text("Renders every frame offline at full quality, including lyrics and Flash, so nothing is dropped. Loops blend their end into their start for a seamless repeat.")
+            Text("Renders every frame offline at full quality, including lyrics and effects, so nothing is dropped. Loops blend their end into their start for a seamless repeat.")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

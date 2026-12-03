@@ -56,26 +56,6 @@ final class TransportState {
     /// 再生の速さ(1 倍以外では曲は鳴らさない)
     var playbackRate: PlaybackRate = .normal
 
-    // MARK: 点滅(Flash)
-    /// 点滅の速さのオートメーション(値は FlashRate の段、拍の順)。点がなければ Off
-    var flashPoints: [AutomationPoint] = []
-    var flashMode: FlashMode = .white
-    /// 点滅の強さ 0...1
-    var flashStrength: Double = 1
-
-    func flashRate(at beat: Double) -> FlashRate {
-        FlashRate(automationValue: flashPoints.value(at: beat) ?? 0)
-    }
-
-    /// その拍の点滅の量 0...1。間隔の前半で光り、後半で消える(速いほど細かく点滅する)
-    func flashLevel(at beat: Double) -> Double {
-        guard let interval = flashRate(at: beat).intervalBeats, beat >= 0 else { return 0 }
-        let phase = (beat / interval) - (beat / interval).rounded(.down)
-        // 遅い点滅は光ってからすっと消え、速い点滅はオン・オフをはっきりさせる
-        let level = interval >= 1 ? exp(-phase * 6) : (phase < 0.5 ? 1 : 0)
-        return level * flashStrength
-    }
-
     @ObservationIgnored private var playTask: Task<Void, Never>?
 
     func togglePlay() {

@@ -30,8 +30,8 @@ enum Theme {
     static let cycle = Color(hex: 0xB59A4A)
     static let playhead = Color(hex: 0xE5534B)
     static let tempoLine = Color(hex: 0xC8C8CC)
-    /// 点滅(Flash)のオートメーションの線
-    static let flashLine = Color(hex: 0xFFD25F)
+    /// エフェクトトラックのリージョン
+    static let effectRegion = Color(hex: 0x6B4A2E)
     static let audioLane = Color(hex: 0x1F2326)
     static let audioWaveform = Color(hex: 0x6FB7C9)
     static let outputActive = Color(hex: 0x3FB950)

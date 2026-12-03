@@ -58,6 +58,7 @@ private struct GroupHeader: View {
         let regions = "\(count) region\(count == 1 ? "" : "s")"
         switch track.kind {
         case .visual: return "Visual · \(regions) · upper tracks play in front"
+        case .effect: return "Effects · \(regions) · applied to the whole picture"
         case .text: return "Lyrics · \(regions)"
         }
     }
@@ -84,7 +85,7 @@ private struct GroupHeader: View {
                             if !focused { commitRename() }
                         }
                 } else {
-                    Image(systemName: track.kind == .visual ? "sparkles.tv" : "textformat")
+                    Image(systemName: track.kind.systemImage)
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.accentText)
                     Text(track.name)
@@ -125,6 +126,8 @@ private struct GroupHeader: View {
             Button("Rename…", action: startRename)
             if track.kind == .text {
                 Button("Add Lyrics…") { timeline.lyricsSheetTrackID = track.id }
+            } else {
+                Button("Add Effect Track Below") { timeline.addTrack(kind: .effect, below: track.id) }
             }
             if !isNested {
                 Button("Move Up") { timeline.moveTrack(track.id, by: -1) }
@@ -162,6 +165,7 @@ private struct LaneHeader: View {
     private var subtitle: String {
         switch lane.kind {
         case .visual: "Double-click a region to set colors and effects"
+        case .effect: "Flash, segments, hue invert, glass, distort"
         case .text: "Double-click a region to edit the words"
         }
     }

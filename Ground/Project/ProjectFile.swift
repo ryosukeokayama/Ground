@@ -1,7 +1,7 @@
 import Foundation
 import UniformTypeIdentifiers
 
-/// 1 曲分のプロジェクト(.ground)。テンポ・トラック(映像と歌詞)・点滅・曲の場所を 1 つの JSON にまとめる
+/// 1 曲分のプロジェクト(.ground)。テンポ・トラック(映像・エフェクト・歌詞)・曲の場所を 1 つの JSON にまとめる
 struct ProjectFile: Codable, Equatable {
     static let fileExtension = "ground"
     /// 2: Tidy TL と同じタイムライン(トラック・レーン・リージョン)にした形式
@@ -16,10 +16,6 @@ struct ProjectFile: Codable, Equatable {
     var cycleEndBeat: Double
     var tracks: [Track]
     var tempoPoints: [AutomationPoint]
-    /// 点滅の速さのオートメーション(値は FlashRate の段)
-    var flashPoints: [AutomationPoint]
-    var flashMode: FlashMode
-    var flashStrength: Double
     /// 曲の音声ファイルの場所と頭合わせ
     var audio: AudioTrack.Reference?
     var barCount: Int
@@ -35,7 +31,7 @@ struct ProjectFile: Codable, Equatable {
     @MainActor
     static var empty: ProjectFile {
         ProjectFile(bpm: 120, beatsPerBar: 4, beatUnit: 4, isCycleEnabled: false, cycleStartBeat: 0, cycleEndBeat: 16,
-                    tracks: TimelineStore.defaultTracks, tempoPoints: [], flashPoints: [], flashMode: .white, flashStrength: 1,
+                    tracks: TimelineStore.defaultTracks, tempoPoints: [],
                     audio: nil, barCount: 128)
     }
 }
@@ -53,9 +49,6 @@ extension ProjectFile {
         cycleEndBeat = try container.decodeIfPresent(Double.self, forKey: .cycleEndBeat) ?? 16
         tracks = try container.decodeIfPresent([Track].self, forKey: .tracks) ?? []
         tempoPoints = try container.decodeIfPresent([AutomationPoint].self, forKey: .tempoPoints) ?? []
-        flashPoints = try container.decodeIfPresent([AutomationPoint].self, forKey: .flashPoints) ?? []
-        flashMode = try container.decodeIfPresent(FlashMode.self, forKey: .flashMode) ?? .white
-        flashStrength = try container.decodeIfPresent(Double.self, forKey: .flashStrength) ?? 1
         audio = try container.decodeIfPresent(AudioTrack.Reference.self, forKey: .audio)
         barCount = try container.decodeIfPresent(Int.self, forKey: .barCount) ?? 128
     }

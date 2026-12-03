@@ -1,6 +1,6 @@
 import Foundation
 
-/// タイムラインの 1 トラック(映像か歌詞)。Tidy TL の Track と同じ形で、灯体の代わりに種類を持つ
+/// タイムラインの 1 トラック(映像・エフェクト・歌詞)。Tidy TL の Track と同じ形で、灯体の代わりに種類を持つ
 struct Track: Identifiable, Hashable, Codable {
     var id = UUID()
     var name: String
@@ -40,13 +40,24 @@ extension Lane {
 enum LaneKind: String, CaseIterable, Codable {
     /// 映像(レイヤー + エフェクト + 仕上げ)
     case visual
+    /// 画面全体にかけるエフェクト(点滅・分割・色相反転・ガラス・歪み)
+    case effect
     /// 歌詞の文字
     case text
 
     var title: String {
         switch self {
         case .visual: "Visual"
+        case .effect: "Effects"
         case .text: "Lyrics"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .visual: "sparkles.tv"
+        case .effect: "bolt.fill"
+        case .text: "textformat"
         }
     }
 }
@@ -93,12 +104,15 @@ extension Region {
 enum RegionValue: Hashable, Codable {
     /// 映像トラックに置く映像
     case visual(GroundPatch)
+    /// エフェクトトラックに置くエフェクト
+    case effect(ScreenEffect)
     /// 歌詞トラックに置く文字
     case text(LyricText)
 
     static func defaultValue(for kind: LaneKind) -> RegionValue {
         switch kind {
         case .visual: .visual(GroundPatch())
+        case .effect: .effect(ScreenEffect())
         case .text: .text(LyricText())
         }
     }
@@ -106,6 +120,7 @@ enum RegionValue: Hashable, Codable {
     var label: String {
         switch self {
         case .visual(let patch): patch.label
+        case .effect(let effect): effect.label
         case .text(let text): text.text.isEmpty ? "Text" : text.text.replacingOccurrences(of: "\n", with: " / ")
         }
     }
@@ -117,6 +132,12 @@ extension Region {
     var visualPatch: GroundPatch? {
         get { if case .visual(let patch) = value { patch } else { nil } }
         set { if let newValue { value = .visual(newValue) } }
+    }
+
+    /// エフェクトの設定。エフェクトでないリージョンでは nil
+    var screenEffect: ScreenEffect? {
+        get { if case .effect(let effect) = value { effect } else { nil } }
+        set { if let newValue { value = .effect(newValue) } }
     }
 
     /// 文字の設定。文字でないリージョンでは nil

@@ -39,9 +39,6 @@ enum GroundLayout {
     static let saturation = 160
     static let flash = 161
 
-    /// 点滅(Flash レーン)の濃さ 0...1 と、白(0)か黒(1)か
-    static let strobe = 162
-    static let strobeMode = 163
     /// ガラスの文字の屈折とすりガラス具合
     static let glassRefraction = 164
     static let glassFrost = 165
@@ -58,6 +55,24 @@ enum GroundLayout {
     ]
 }
 
+/// エフェクトトラックのエフェクト 1 つ分の値の並び。GroundShaders.metal の groundScreenEffect とそろえる
+enum ScreenEffectLayout {
+    static let count = 16
+    static let kind = 0
+    /// 強さ(フェード・点滅の明るさを掛けたもの)
+    static let amount = 1
+    /// 白 / 黒、ガラスの模様、歪みの向き
+    static let variant = 2
+    /// 分割したときの場所(左上 x, y と幅・高さ。0...1)
+    static let rectX = 3
+    static let rectY = 4
+    static let rectWidth = 5
+    static let rectHeight = 6
+    static let time = 7
+    static let scale = 8
+    static let speed = 9
+}
+
 /// 1 コマ分の描く内容。シーンは濃さを掛けて足し合わせる(フェード中・トラックが重なったとき・ループの継ぎ目)
 struct GroundFrame {
     /// シーンごとの値(GroundLayout.count 個ずつ。濃さは [brightness] に入っている)
@@ -66,6 +81,8 @@ struct GroundFrame {
     var post: [Float]
     /// 重ねる歌詞(奥から順)
     var texts: [LyricLayer] = []
+    /// 映像と歌詞を重ねた画面にかけるエフェクト(かける順。値の並びは ScreenEffectLayout)
+    var effects: [[Float]] = []
 
     static let black = GroundFrame(scenes: [], post: GroundEvaluator.defaultPost)
 }

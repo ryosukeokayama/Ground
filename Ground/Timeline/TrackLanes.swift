@@ -221,14 +221,15 @@ private struct RegionView: View {
 
     private var fill: Color {
         switch region.value {
-        case .visual: Color(hex: 0x3A3A46)
+        case .visual(let patch): patch.isColorless ? Color(hex: 0x111114) : Color(hex: 0x3A3A46)
+        case .effect: Theme.effectRegion
         case .text(let text): text.style == .glass ? Color(hex: 0x4A5A6E) : Color(hex: 0x2E2E36)
         }
     }
 
     /// 映像は 1 枚目のレイヤーの色の並びで表す
     private var effectGradient: LinearGradient? {
-        guard let patch = region.visualPatch, let layer = patch.layers.first else { return nil }
+        guard let patch = region.visualPatch, !patch.isColorless, let layer = patch.layers.first else { return nil }
         let stops = layer.colors.sorted { $0.position < $1.position }
             .compactMap { stop in Color(hexString: stop.hex).map { Gradient.Stop(color: $0, location: stop.position) } }
         guard stops.count >= 2 else { return nil }
@@ -361,6 +362,9 @@ private struct RegionView: View {
         switch region.value {
         case .visual(let patch):
             Label(patch.label, systemImage: "sparkles.tv")
+                .shadow(color: .black.opacity(0.7), radius: 1.5)
+        case .effect(let effect):
+            Label(effect.label, systemImage: effect.kind.systemImage)
                 .shadow(color: .black.opacity(0.7), radius: 1.5)
         case .text(let text):
             Label(region.value.label, systemImage: text.fillsHeight ? "textformat.size.larger" : "textformat")

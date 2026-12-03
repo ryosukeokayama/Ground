@@ -8,6 +8,7 @@ struct RegionEditor: View {
     var body: some View {
         switch kind {
         case .visual: VisualRegionEditor(regionID: regionID)
+        case .effect: EffectRegionEditor(regionID: regionID)
         case .text: TextRegionEditor(regionID: regionID)
         }
     }
@@ -164,6 +165,27 @@ struct VisualRegionEditor: View {
 
     @ViewBuilder
     private var controls: some View {
+        let current = patch.wrappedValue
+        InspectorSection(title: "Background") {
+            Picker("Background", selection: patch.isColorless) {
+                Text("Gradient").tag(false)
+                Text("No Color").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            if current.isColorless {
+                Text("Nothing is drawn: the picture stays black, so only lyrics and effects show.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        if !current.isColorless {
+            generatorControls
+        }
+    }
+
+    @ViewBuilder
+    private var generatorControls: some View {
         let current = patch.wrappedValue
         if current.layers.count > 1 {
             Picker("Layer", selection: $layerIndex) {

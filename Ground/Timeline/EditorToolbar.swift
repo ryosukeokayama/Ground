@@ -9,6 +9,7 @@ struct EditorToolbar: View {
         HStack(spacing: 16) {
             Menu("Track") {
                 Button("Add Visual Track", systemImage: "sparkles.tv") { timeline.addTrack(kind: .visual) }
+                Button("Add Effect Track", systemImage: "bolt.fill") { timeline.addTrack(kind: .effect) }
                 Button("Add Lyrics Track", systemImage: "textformat") { timeline.addTrack(kind: .text) }
                 Divider()
                 Button("Add Lyrics…", systemImage: "text.badge.plus") { addLyrics() }
@@ -33,8 +34,8 @@ struct EditorToolbar: View {
             }
             .pickerStyle(.menu)
             .fixedSize()
-            .help("Curve for new Tempo points (Flash points are always steps)")
-            Text("⌘-click or ⌘-drag a lane to add a region · Double-click a region to edit it · Double-click the Tempo or Flash lane to add a point")
+            .help("Curve for new Tempo points")
+            Text("⌘-click or ⌘-drag a lane to add a region · Double-click a region to edit it · Double-click the Tempo lane to add a point")
                 .foregroundStyle(Theme.secondaryText)
                 .lineLimit(1)
             Spacer()

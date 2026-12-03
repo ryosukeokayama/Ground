@@ -37,8 +37,6 @@ constant int kExposure = 158;
 constant int kContrast = 159;
 constant int kSaturation = 160;
 constant int kFlash = 161;
-constant int kStrobe = 162;
-constant int kStrobeMode = 163;
 constant int kGlassRefraction = 164;
 constant int kGlassFrost = 165;
 constant int kHasSolidText = 166;
@@ -756,9 +754,123 @@ kernel void groundComposite(texture2d<float, access::sample> scene [[texture(0)]
     float dither = hash21(pixel + fract(frameIndex * 0.1234) * 97.0) + hash21(pixel.yx * 1.37 + 13.1) - 1.0;
     display += dither / 255.0;
 
-    // 点滅(Flash レーン)は最後にかけて、全体を白く光らせるか黒く消す
-    float strobe = saturate(v[kStrobe]);
-    display = v[kStrobeMode] > 0.5 ? display * (1.0 - strobe) : mix(display, float3(1.0), strobe);
-
     output.write(float4(saturate(display), 1.0), gid);
+}
+
+// MARK: - エフェクトトラック
+
+/// エフェクトトラックのエフェクト 1 つ(画面全体にかける)。入力と出力は表示用(sRGB)の値。
+/// 値の並びは GroundFrame.swift の ScreenEffectLayout とそろえる
+/// [0] 種類(0 Flash, 1 Segment Flash, 2 Hue Invert, 3 Glass, 4 Distort) [1] 強さ [2] 白黒・模様・向き
+/// [3..6] 分割した場所(x, y, 幅, 高さ) [7] 時刻(秒) [8] 細かさ [9] 速さ
+kernel void groundScreenEffect(texture2d<float, access::sample> source [[texture(0)]],
+                               texture2d<float, access::write> output [[texture(1)]],
+                               constant float *e [[buffer(0)]],
+                               uint2 gid [[thread_position_in_grid]]) {
+    float width = float(output.get_width());
+    float height = float(output.get_height());
+    if (float(gid.x) >= width || float(gid.y) >= height) { return; }
+    float aspect = width / height;
+    float2 uv = (float2(gid) + 0.5) / float2(width, height);
+    int kind = int(e[0] + 0.5);
+    float amount = saturate(e[1]);
+    int variant = int(e[2] + 0.5);
+    float time = e[7];
+    float scale = e[8];
+    float speed = e[9];
+    float3 color = source.sample(linearClamp, uv).rgb;
+
+    if (kind == 0) {
+        // 全体の点滅
+        color = variant == 1 ? color * (1.0 - amount) : mix(color, float3(1.0), amount);
+    } else if (kind == 1) {
+        // 分割した一部の点滅(境目は 1 ピクセルだけなめらかにする)
+        float2 lo = float2(e[3], e[4]);
+        float2 hi = lo + float2(e[5], e[6]);
+        float2 px = 1.0 / float2(width, height);
+        float2 inside = smoothstep(lo - px, lo + px, uv) * (1.0 - smoothstep(hi - px, hi + px, uv));
+        float m = inside.x * inside.y * amount;
+        color = variant == 1 ? color * (1.0 - m) : mix(color, float3(1.0), m);
+    } else if (kind == 2) {
+        // 色相の反転(OKLab で a, b を反対にするので、明るさは変わらない)
+        float3 lab = linearToOklab(srgbToLinear(saturate(color)));
+        lab.yz = -lab.yz;
+        float3 inverted = linearToSRGB(saturate(oklabToLinear(lab)));
+        color = mix(color, inverted, amount);
+    } else if (kind == 3) {
+        // ガラス: 模様の 1 マスごとにレンズのように屈折させ、縁を光らせる
+        float cells = mix(4.0, 40.0, scale);
+        float2 p = float2((uv.x - 0.5) * aspect, uv.y - 0.5);
+        float drift = time * speed * 0.3;
+        float2 normal = float2(0.0);
+        float edge = 0.5;
+        if (variant == 0) {
+            float f = fract(p.x * cells + drift) - 0.5;
+            normal = float2(f, 0.0);
+            edge = 0.5 - abs(f);
+        } else if (variant == 1) {
+            float f = fract(p.y * cells + drift) - 0.5;
+            normal = float2(0.0, f);
+            edge = 0.5 - abs(f);
+        } else if (variant == 2) {
+            float2 f = fract(p * cells + drift) - 0.5;
+            normal = f;
+            edge = 0.5 - max(abs(f.x), abs(f.y));
+        } else if (variant == 3) {
+            float r = length(p);
+            float f = fract(r * cells - drift) - 0.5;
+            normal = p / max(r, 0.0001) * f;
+            edge = 0.5 - abs(f);
+        } else if (variant == 4) {
+            float f = fract((p.x + p.y) * 0.7071 * cells + drift) - 0.5;
+            normal = float2(f, f) * 0.7071;
+            edge = 0.5 - abs(f);
+        } else {
+            // 泡: 少しずらしたマスの中に丸いレンズ
+            float2 q = p * cells * 0.5 + float2(drift, drift * 0.6);
+            float2 cell = floor(q);
+            float2 jitter = hashCell2(int2(cell)) * 0.3 - 0.15;
+            float2 f = fract(q) - 0.5 - jitter;
+            float r = length(f);
+            normal = f * smoothstep(0.5, 0.3, r);
+            edge = 0.45 - r;
+        }
+        float2 offset = normal * (1.2 / cells) * amount;
+        float2 bent = uv - float2(offset.x / aspect, offset.y);
+        float3 glass = source.sample(linearClamp, bent).rgb;
+        // 光が左上から当たっているように陰影を付け、縁に細い光を入れる
+        glass *= 1.0 + dot(normal, float2(-0.6, -0.6)) * 0.35;
+        glass += (1.0 - smoothstep(0.0, 0.05, edge)) * 0.18;
+        color = mix(color, glass, amount);
+    } else {
+        // 歪み
+        float freq = mix(2.0, 30.0, scale);
+        float t = time * mix(0.2, 4.0, speed);
+        float strength = amount * 0.04;
+        float2 p = float2((uv.x - 0.5) * aspect, uv.y - 0.5);
+        float2 warped = uv;
+        if (variant == 0) {
+            warped.x += sin(uv.y * freq + t) * strength;
+        } else if (variant == 1) {
+            warped.y += sin(uv.x * aspect * freq + t) * strength;
+        } else if (variant == 2) {
+            float r = length(p);
+            float2 direction = p / max(r, 0.0001);
+            float2 shift = direction * sin(r * freq * 2.0 - t * 2.0) * strength;
+            warped += float2(shift.x / aspect, shift.y);
+        } else if (variant == 3) {
+            float r = length(p);
+            float angle = amount * 4.0 * (1.0 - smoothstep(0.0, 0.8, r)) * sin(t * 0.5 + 1.0);
+            float2 q = rotate2(p, angle);
+            warped = float2(q.x / aspect + 0.5, q.y + 0.5);
+        } else if (variant == 4) {
+            float2 n = float2(gnoise(p * freq * 0.3 + t * 0.3), gnoise(p * freq * 0.3 + float2(17.3, 4.1) - t * 0.3)) * 2.0 - 1.0;
+            warped += float2(n.x / aspect, n.y) * strength * 1.5;
+        } else {
+            float pulse = 0.5 + 0.5 * sin(t * 2.0);
+            warped = 0.5 + (uv - 0.5) * (1.0 - strength * 2.5 * pulse);
+        }
+        color = source.sample(linearClamp, warped).rgb;
+    }
+    output.write(float4(saturate(color), 1.0), gid);
 }

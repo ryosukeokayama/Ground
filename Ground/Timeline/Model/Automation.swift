@@ -64,69 +64,9 @@ extension Array where Element == AutomationPoint {
     }
 }
 
-/// 点滅(Flash)の速さ。オートメーションの値は段の番号(0 = Off、上へ行くほど速い)
-enum FlashRate: Int, CaseIterable, Identifiable {
-    case off = 0
-    case whole, half, quarter, eighth, sixteenth, thirtySecond, sixtyFourth
-
-    var id: Self { self }
-
-    var title: String {
-        switch self {
-        case .off: "Off"
-        case .whole: "1/1"
-        case .half: "1/2"
-        case .quarter: "1/4"
-        case .eighth: "1/8"
-        case .sixteenth: "1/16"
-        case .thirtySecond: "1/32"
-        case .sixtyFourth: "1/64"
-        }
-    }
-
-    /// 1 回の点滅の間隔(拍。4 分音符 = 1 拍)。Off は nil
-    var intervalBeats: Double? {
-        switch self {
-        case .off: nil
-        case .whole: 4
-        case .half: 2
-        case .quarter: 1
-        case .eighth: 0.5
-        case .sixteenth: 0.25
-        case .thirtySecond: 0.125
-        case .sixtyFourth: 0.0625
-        }
-    }
-
-    static let range: ClosedRange<Double> = 0...Double(allCases.count - 1)
-
-    /// オートメーションの値(途中の値は下の段に丸める)から
-    init(automationValue value: Double) {
-        let index = Int(min(max(value, Self.range.lowerBound), Self.range.upperBound).rounded(.down))
-        self = FlashRate(rawValue: index) ?? .off
-    }
-}
-
-/// 点滅の仕方
-enum FlashMode: String, CaseIterable, Identifiable, Codable {
-    /// 白く光らせる
-    case white
-    /// 黒く消す(ブラックアウト)
-    case black
-
-    var id: Self { self }
-    var title: String {
-        switch self {
-        case .white: "White"
-        case .black: "Blackout"
-        }
-    }
-}
-
-/// オートメーションの線(テンポ、または点滅)
+/// オートメーションの線(Ground ではテンポだけ。Tidy TL と同じ形で残している)
 enum AutomationTarget: Hashable {
     case tempo
-    case flash
 
     var isTempo: Bool { self == .tempo }
 }

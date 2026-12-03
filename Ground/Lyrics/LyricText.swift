@@ -21,7 +21,7 @@ struct LyricText: Hashable, Codable {
     /// 行間(1 = 文字の大きさと同じ)
     var lineSpacing = 1.1
     /// 影の濃さ
-    var shadow = 0.35
+    var shadow = 0.0
     /// 縁取りの太さ(Outline のとき)
     var strokeWidth = 0.04
     /// 画面の上から下まで文字を引き伸ばす(ダイナミックな見せ方)

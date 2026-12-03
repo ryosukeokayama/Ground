@@ -37,6 +37,8 @@ struct GroundPatch: Hashable, Codable {
     var effects: [GroundEffect] = []
     /// 仕上げ(キーは PostSpecs)
     var post: ParameterValues = [:]
+    /// 無色(模様を描かず黒にする。歌詞やエフェクトだけを見せたいとき)
+    var isColorless = false
 
     static let maxLayers = 2
     static let maxEffects = 8
@@ -58,9 +60,11 @@ struct GroundPatch: Hashable, Codable {
         layerMix = try container.decodeIfPresent(GroundParameter.self, forKey: .layerMix) ?? GroundParameter(value: 0.5)
         effects = try container.decodeIfPresent([GroundEffect].self, forKey: .effects) ?? []
         post = try container.decodeIfPresent(ParameterValues.self, forKey: .post) ?? [:]
+        isColorless = try container.decodeIfPresent(Bool.self, forKey: .isColorless) ?? false
     }
 
     var label: String {
-        (layers.map(\.generator.title) + effects.map(\.kind.title)).joined(separator: " + ")
+        if isColorless { return "No Color" }
+        return (layers.map(\.generator.title) + effects.map(\.kind.title)).joined(separator: " + ")
     }
 }

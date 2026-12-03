@@ -4,11 +4,10 @@ enum TimelineMetrics {
     static let headerWidth: CGFloat = 220
     static let rulerHeight: CGFloat = 34
     static let tempoTrackHeight: CGFloat = 68
-    static let flashTrackHeight: CGFloat = 68
     static let audioTrackHeight: CGFloat = 64
 }
 
-/// ルーラー・曲・テンポ・点滅(Flash)・トラック(映像と歌詞)を並べたタイムライン本体
+/// ルーラー・曲・テンポ・トラック(映像・エフェクト・歌詞)を並べたタイムライン本体
 struct TimelineEditor: View {
     var transport: TransportState
     @Environment(TimelineStore.self) private var timeline
@@ -30,7 +29,6 @@ struct TimelineEditor: View {
                 AudioHeader(audio: audio)
                     .frame(height: TimelineMetrics.audioTrackHeight)
                 tempoHeader
-                flashHeader
                 trackHeaderArea
             }
             .frame(width: TimelineMetrics.headerWidth)
@@ -44,8 +42,6 @@ struct TimelineEditor: View {
                     .frame(height: TimelineMetrics.audioTrackHeight)
                 TempoLane(transport: transport, totalBeats: totalBeats, xOffset: scrollOffset.x)
                     .frame(height: TimelineMetrics.tempoTrackHeight)
-                FlashLane(transport: transport, totalBeats: totalBeats, xOffset: scrollOffset.x)
-                    .frame(height: TimelineMetrics.flashTrackHeight)
 
                 ScrollView([.horizontal, .vertical]) {
                     TrackLaneColumn(
@@ -95,9 +91,8 @@ struct TimelineEditor: View {
             let ratio = transport.pixelsPerBeat / before
             target.x = max(0, (offset.x + request.anchor.x) * ratio - request.anchor.x)
         case .vertical:
-            // ルーラー・オーディオ・テンポ・点滅の下からがトラックの領域
+            // ルーラー・オーディオ・テンポの下からがトラックの領域
             let lanesTop = TimelineMetrics.rulerHeight + TimelineMetrics.audioTrackHeight + TimelineMetrics.tempoTrackHeight
-                + TimelineMetrics.flashTrackHeight
             let anchorY = max(0, request.anchor.y - lanesTop)
             let before = transport.laneHeight
             transport.zoomVertically(by: request.factor)
@@ -116,6 +111,7 @@ struct TimelineEditor: View {
         HStack {
             Menu {
                 Button("Add Visual Track", systemImage: "sparkles.tv") { timeline.addTrack(kind: .visual) }
+                Button("Add Effect Track", systemImage: "bolt.fill") { timeline.addTrack(kind: .effect) }
                 Button("Add Lyrics Track", systemImage: "textformat") { timeline.addTrack(kind: .text) }
             } label: {
                 Image(systemName: "plus")
@@ -158,38 +154,6 @@ struct TimelineEditor: View {
         .overlay(alignment: .bottom) { Theme.separator.frame(height: 1) }
     }
 
-    private var flashHeader: some View {
-        @Bindable var transport = transport
-        let rate = transport.flashRate(at: transport.positionInBeats)
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Label("Flash", systemImage: "bolt.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                Spacer()
-                Text(rate.title)
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(rate == .off ? Theme.secondaryText : Theme.text)
-            }
-            HStack(spacing: 6) {
-                Picker("Mode", selection: $transport.flashMode) {
-                    ForEach(FlashMode.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .controlSize(.mini)
-                .fixedSize()
-                Slider(value: $transport.flashStrength, in: 0...1)
-                    .controlSize(.mini)
-                    .help("Flash strength")
-            }
-        }
-        .padding(.horizontal, 12)
-        .frame(height: TimelineMetrics.flashTrackHeight)
-        .background(Theme.tempoHeader)
-        .overlay(alignment: .bottom) { Theme.separator.frame(height: 1) }
-        .help("Double-click the lane to add a point. Drag it up to flash faster: Off → 1/1 → 1/2 … 1/64.")
-    }
-
     private var trackHeaderArea: some View {
         Theme.trackListBackground
             .overlay(alignment: timeline.tracks.isEmpty ? .center : .top) {
@@ -197,7 +161,7 @@ struct TimelineEditor: View {
                     VStack(spacing: 6) {
                         Text("No Tracks")
                             .font(.system(size: 12, weight: .semibold))
-                        Text("Click + to add a visual or lyrics track")
+                        Text("Click + to add a visual, effect or lyrics track")
                             .font(.system(size: 11))
                             .foregroundStyle(Theme.secondaryText)
                     }
@@ -429,59 +393,6 @@ private struct TempoLane: View {
 
     private static func bpmText(_ value: Double) -> String {
         value.rounded() == value ? "\(Int(value))" : String(format: "%.1f", value)
-    }
-}
-
-/// 点滅の速さのオートメーション。0 = Off で、上へ上げるほど速くなる(1/1 → 1/2 → … → 1/64)。
-/// 線は常に表示し、空いている所をダブルクリックで点を打つ
-private struct FlashLane: View {
-    var transport: TransportState
-    let totalBeats: Int
-    var xOffset: CGFloat
-
-    var body: some View {
-        let grid = GridSpec(transport: transport, totalBeats: totalBeats)
-        let xOffset = xOffset
-        let contentWidth = CGFloat(totalBeats) * transport.pixelsPerBeat
-
-        GeometryReader { geometry in
-            Canvas { context, size in
-                grid.draw(in: &context, size: size, xOffset: xOffset)
-                // 段ごとの薄い横線
-                let steps = Int(FlashRate.range.upperBound)
-                let inset: CGFloat = 6
-                for step in 1...steps {
-                    let y = inset + (size.height - 1 - inset * 2) * (1 - CGFloat(step) / CGFloat(steps))
-                    context.fill(Path(CGRect(x: 0, y: y, width: size.width, height: 1)), with: .color(Color.white.opacity(0.03)))
-                }
-                context.fill(
-                    Path(CGRect(x: 0, y: size.height - 1, width: size.width, height: 1)),
-                    with: .color(Theme.separator)
-                )
-            }
-            .overlay(alignment: .topLeading) {
-                AutomationCurveView(
-                    target: .flash,
-                    points: transport.flashPoints,
-                    range: FlashRate.range,
-                    emptyValue: 0,
-                    color: Theme.flashLine,
-                    isEditable: true,
-                    transport: transport,
-                    contentWidth: contentWidth,
-                    visibleX: xOffset...(xOffset + geometry.size.width),
-                    spaceName: "flash-lane",
-                    format: { "Flash \(FlashRate(automationValue: $0.rounded()).title)" },
-                    quantize: { $0.rounded() },
-                    anchorsStart: true,
-                    onChange: { transport.flashPoints = TimelineStore.flashPoints($0) }
-                )
-                .frame(height: geometry.size.height - 1)
-                .offset(x: -xOffset)
-            }
-            .clipped()
-            .contentShape(.rect)
-        }
     }
 }
 
