@@ -22,6 +22,9 @@ final class GroundRenderer {
     private var historyIndex = 0
     private var historyIsValid = false
     private var frameIndex: Float = 0
+    private let text: TextRasterizer
+    /// 文字がないときに渡す透明の 1 ピクセル
+    private let emptyTexture: MTLTexture?
 
     init() throws {
         guard let device = Self.device,
@@ -38,6 +41,13 @@ final class GroundRenderer {
         prefilterPipeline = try pipeline("groundBloomPrefilter")
         blurPipeline = try pipeline("groundBlur")
         compositePipeline = try pipeline("groundComposite")
+        text = TextRasterizer(device: device)
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 1, height: 1, mipmapped: false)
+        descriptor.usage = [.shaderRead]
+        descriptor.storageMode = .shared
+        emptyTexture = device.makeTexture(descriptor: descriptor)
+        var clear: UInt32 = 0
+        emptyTexture?.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: &clear, bytesPerRow: 4)
     }
 
     /// Trails の元になる前のコマを捨てる(シーク・書き出しの頭で呼ぶ)
@@ -96,12 +106,18 @@ final class GroundRenderer {
             blur(encoder, from: bloomTextures[1], to: bloomTextures[0], direction: SIMD2(0, 1), spacing: spacing)
         }
 
-        // 4. 仕上げ
+        // 4. 仕上げと文字
+        text.update(frame.texts, width: width, height: height)
+        var post = frame.post
+        post[GroundLayout.hasSolidText] = text.hasSolid ? 1 : 0
+        post[GroundLayout.hasGlassText] = text.hasGlass ? 1 : 0
         encoder.setComputePipelineState(compositePipeline)
         encoder.setTexture(trailed, index: 0)
         encoder.setTexture(bloomTextures[0], index: 1)
         encoder.setTexture(target, index: 2)
-        setValues(frame.post, encoder: encoder, index: 0)
+        encoder.setTexture(text.hasSolid ? text.solid : emptyTexture, index: 3)
+        encoder.setTexture(text.hasGlass ? text.glass : emptyTexture, index: 4)
+        setValues(post, encoder: encoder, index: 0)
         frameIndex += 1
         if frameIndex > 100_000 { frameIndex = 0 }
         encoder.setBytes(&frameIndex, length: MemoryLayout<Float>.size, index: 1)

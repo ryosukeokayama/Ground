@@ -37,6 +37,12 @@ constant int kExposure = 158;
 constant int kContrast = 159;
 constant int kSaturation = 160;
 constant int kFlash = 161;
+constant int kStrobe = 162;
+constant int kStrobeMode = 163;
+constant int kGlassRefraction = 164;
+constant int kGlassFrost = 165;
+constant int kHasSolidText = 166;
+constant int kHasGlassText = 167;
 
 constexpr sampler linearClamp(filter::linear, address::clamp_to_edge);
 
@@ -667,6 +673,8 @@ static float3 softShoulder(float3 c) {
 kernel void groundComposite(texture2d<float, access::sample> scene [[texture(0)]],
                             texture2d<float, access::sample> bloom [[texture(1)]],
                             texture2d<float, access::write> output [[texture(2)]],
+                            texture2d<float, access::sample> solidText [[texture(3)]],
+                            texture2d<float, access::sample> glassText [[texture(4)]],
                             constant float *v [[buffer(0)]],
                             constant float &frameIndex [[buffer(1)]],
                             uint2 gid [[thread_position_in_grid]]) {
@@ -689,6 +697,33 @@ kernel void groundComposite(texture2d<float, access::sample> scene [[texture(0)]
     }
 
     color += bloom.sample(linearClamp, uv).rgb * v[kBloom] * 1.6;
+
+    // ガラスの文字: 形の傾きで後ろの映像を屈折させ、すりガラス状にぼかして色を薄く乗せ、縁を光らせる
+    if (v[kHasGlassText] > 0.5) {
+        float mask = glassText.sample(linearClamp, uv).a;
+        float r = 0.006;
+        float2 px = float2(r / aspect, 0.0), py = float2(0.0, r);
+        float right = glassText.sample(linearClamp, uv + px).a, left = glassText.sample(linearClamp, uv - px).a;
+        float down = glassText.sample(linearClamp, uv + py).a, up = glassText.sample(linearClamp, uv - py).a;
+        float2 gradient = float2(right - left, down - up);
+        if (mask > 0.001 || length(gradient) > 0.001) {
+            float2 bent = uv - gradient * v[kGlassRefraction] * 0.035;
+            float frost = v[kGlassFrost] * 0.012;
+            float3 behind = scene.sample(linearClamp, bent).rgb * 0.2;
+            for (int i = 0; i < 8; i++) {
+                float angle = float(i) * (TAU / 8.0);
+                behind += scene.sample(linearClamp, bent + float2(cos(angle) / aspect, sin(angle)) * frost).rgb * 0.1;
+            }
+            float4 tintSample = glassText.sample(linearClamp, uv);
+            float3 tint = srgbToLinear(tintSample.rgb / max(tintSample.a, 0.001));
+            float3 glassColor = behind * mix(float3(1.0), tint, 0.35) * 1.08 + tint * 0.06;
+            // 左上から光が当たっているように縁を光らせる
+            float edge = saturate(dot(gradient, float2(-0.7, -0.7))) * 1.4 + length(gradient) * 0.25;
+            glassColor += edge;
+            color = mix(color, glassColor, saturate(mask));
+        }
+    }
+
     color *= exp2((v[kExposure] - 0.5) * 3.0);
 
     float luminance = dot(color, float3(0.2126, 0.7152, 0.0722));
@@ -699,6 +734,12 @@ kernel void groundComposite(texture2d<float, access::sample> scene [[texture(0)]
     float contrast = exp2((v[kContrast] - 0.5) * 2.0);
     display = (display - 0.5) * contrast + 0.5;
     display = mix(display, float3(1.0), v[kFlash]);
+
+    // 塗り・縁取りの文字(sRGB・乗算済み)
+    if (v[kHasSolidText] > 0.5) {
+        float4 text = solidText.sample(linearClamp, uv);
+        display = display * (1.0 - text.a) + text.rgb;
+    }
 
     float2 centered = (uv - 0.5) * float2(aspect, 1.0);
     float vignette = smoothstep(1.1, 0.25, length(centered) * 1.2);
@@ -714,6 +755,10 @@ kernel void groundComposite(texture2d<float, access::sample> scene [[texture(0)]
     // 8 bit に落とすときの縞(バンディング)を消す三角分布のディザ
     float dither = hash21(pixel + fract(frameIndex * 0.1234) * 97.0) + hash21(pixel.yx * 1.37 + 13.1) - 1.0;
     display += dither / 255.0;
+
+    // 点滅(Flash レーン)は最後にかけて、全体を白く光らせるか黒く消す
+    float strobe = saturate(v[kStrobe]);
+    display = v[kStrobeMode] > 0.5 ? display * (1.0 - strobe) : mix(display, float3(1.0), strobe);
 
     output.write(float4(saturate(display), 1.0), gid);
 }

@@ -64,25 +64,3 @@ struct GroundPatch: Hashable, Codable {
         (layers.map(\.generator.title) + effects.map(\.kind.title)).joined(separator: " + ")
     }
 }
-
-/// タイムラインに並べるシーン 1 つ(位置と長さは拍)
-struct SceneClip: Hashable, Codable, Identifiable {
-    var id = UUID()
-    var name: String
-    var startBeat: Double
-    var lengthBeats: Double
-    /// 前のシーン(なければ黒)から切り替わるのにかける拍数
-    var fadeInBeats: Double = 0
-    /// 黒へ消えるのにかける拍数(すぐ後に次のシーンが始まるときは使わない)
-    var fadeOutBeats: Double = 0
-    var patch: GroundPatch
-
-    var endBeat: Double { startBeat + lengthBeats }
-
-    init(name: String, startBeat: Double, lengthBeats: Double, patch: GroundPatch) {
-        self.name = name
-        self.startBeat = startBeat
-        self.lengthBeats = lengthBeats
-        self.patch = patch
-    }
-}

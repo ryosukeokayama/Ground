@@ -22,13 +22,14 @@ final class MovieExporter {
         var includesAudio = true
 
         enum Range: String, CaseIterable, Identifiable {
-            case wholeSong, selectedScene, loop
+            case wholeSong, cycle, selection, loop
             var id: Self { self }
             var title: String {
                 switch self {
                 case .wholeSong: "Whole Song"
-                case .selectedScene: "Selected Scene"
-                case .loop: "Loop from Selected Scene"
+                case .cycle: "Cycle Range"
+                case .selection: "Selected Regions"
+                case .loop: "Loop from Playhead or Selection"
                 }
             }
         }
@@ -98,24 +99,28 @@ final class MovieExporter {
     }
 
     /// 書き出す範囲(秒)
-    static func secondsRange(for settings: Settings, scenes: SceneStore, audio: AudioTrack) -> ClosedRange<Double> {
+    static func secondsRange(for settings: Settings, timeline: TimelineStore, transport: TransportState, audio: AudioTrack) -> ClosedRange<Double> {
+        func seconds(_ beat: Double) -> Double { transport.seconds(atBeat: beat) }
         switch settings.range {
         case .wholeSong:
-            let end = audio.duration > 0 ? audio.duration : scenes.seconds(atBeat: scenes.totalBeats(songDuration: 0))
+            let end = audio.endSeconds > 0 ? audio.endSeconds : seconds(Double(transport.barCount * transport.beatsPerBar))
             return 0...max(end, 0.1)
-        case .selectedScene:
-            guard let clip = scenes.selectedClip else { return 0...0.1 }
-            let start = max(0, scenes.seconds(atBeat: clip.startBeat))
-            return start...max(scenes.seconds(atBeat: clip.endBeat), start + 0.1)
+        case .cycle:
+            let start = max(0, seconds(transport.cycleStartBeat))
+            return start...max(seconds(transport.cycleEndBeat), start + 0.1)
+        case .selection:
+            guard let range = timeline.selectionRange else { return 0...0.1 }
+            let start = max(0, seconds(range.lowerBound))
+            return start...max(seconds(range.upperBound), start + 0.1)
         case .loop:
-            let startBeat = scenes.selectedClip?.startBeat ?? 0
-            let start = max(0, scenes.seconds(atBeat: startBeat))
-            let length = Double(settings.loopBars * max(scenes.beatsPerBar, 1)) * 60 / max(scenes.bpm, 1)
-            return start...(start + max(length, 0.1))
+            let startBeat = timeline.selectionRange?.lowerBound ?? transport.snapped(transport.positionInBeats)
+            let start = max(0, seconds(startBeat))
+            let end = seconds(startBeat + Double(settings.loopBars * max(transport.beatsPerBar, 1)))
+            return start...max(end, start + 0.1)
         }
     }
 
-    func export(settings: Settings, to url: URL, scenes: SceneStore, audio: AudioTrack) async {
+    func export(settings: Settings, to url: URL, timeline: TimelineStore, transport: TransportState, audio: AudioTrack) async {
         guard !isExporting else { return }
         isExporting = true
         isCancelled = false
@@ -123,12 +128,13 @@ final class MovieExporter {
         errorMessage = nil
         defer { isExporting = false }
 
-        let range = Self.secondsRange(for: settings, scenes: scenes, audio: audio)
+        transport.stop()
+        let range = Self.secondsRange(for: settings, timeline: timeline, transport: transport, audio: audio)
         let videoURL = FileManager.default.temporaryDirectory.appendingPathComponent("Ground-\(UUID().uuidString).\(settings.codec.fileExtension)")
         defer { try? FileManager.default.removeItem(at: videoURL) }
         do {
             status = "Rendering…"
-            try await renderVideo(settings: settings, range: range, to: videoURL, scenes: scenes, audio: audio)
+            try await renderVideo(settings: settings, range: range, to: videoURL, timeline: timeline, transport: transport, audio: audio)
             guard !isCancelled else { status = "Cancelled"; return }
             if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
             // ループ素材は音を付けない(DJ ソフトで曲と別に流すため)
@@ -151,7 +157,7 @@ final class MovieExporter {
     // MARK: - 映像
 
     private func renderVideo(settings: Settings, range: ClosedRange<Double>, to url: URL,
-                             scenes: SceneStore, audio: AudioTrack) async throws {
+                             timeline: TimelineStore, transport: TransportState, audio: AudioTrack) async throws {
         let (width, height) = settings.resolution.size
         let fps = settings.framesPerSecond
         let length = range.upperBound - range.lowerBound
@@ -204,8 +210,9 @@ final class MovieExporter {
         writer.startSession(atSourceTime: .zero)
 
         let frameDuration = 1 / Double(fps)
+        let tracks = timeline.tracks
         // ループの継ぎ目: 最後の 1 小節(長さの 1/4 まで)で、頭の手前の映像へ重ねていく
-        let barSeconds = Double(max(scenes.beatsPerBar, 1)) * 60 / max(scenes.bpm, 1)
+        let barSeconds = Double(max(transport.beatsPerBar, 1)) * 60 / max(transport.tempo(at: transport.beat(atSeconds: range.upperBound)), 1)
         let blendSeconds = settings.range == .loop && settings.seamlessLoop ? min(barSeconds, length / 4) : 0
         let textureAttributes = [kCVMetalTextureUsage as String: NSNumber(value: MTLTextureUsage([.shaderRead, .shaderWrite]).rawValue)] as CFDictionary
 
@@ -213,13 +220,18 @@ final class MovieExporter {
             if isCancelled { break }
             let offset = Double(index) * frameDuration
             let seconds = range.lowerBound + offset
-            var frame = scenes.frame(atSeconds: seconds, audio: audio, samples: settings.quality.rawValue)
+            // 書き出し中に編集されても変わらないよう、最初に取った内容で描く
+            var frame = TimelineFrames.frame(tracks: tracks, transport: transport, audio: audio,
+                                             beat: transport.beat(atSeconds: seconds), samples: settings.quality.rawValue)
             if blendSeconds > 0, offset > length - blendSeconds {
                 // ループの頭(range.lowerBound)へ続く映像を重ねる。最後のコマの次がちょうど頭になる
                 let k = (offset - (length - blendSeconds)) / blendSeconds
                 let weight = Float(k * k * (3 - 2 * k))
-                let wrapped = scenes.frame(atSeconds: seconds - length, audio: audio, samples: settings.quality.rawValue)
+                let wrapped = TimelineFrames.frame(tracks: tracks, transport: transport, audio: audio,
+                                                   beat: transport.beat(atSeconds: seconds - length), samples: settings.quality.rawValue)
                 frame.scenes = frame.scenes.map { scaled($0, by: 1 - weight) } + wrapped.scenes.map { scaled($0, by: weight) }
+                frame.texts = frame.texts.map { LyricLayer(text: $0.text, opacity: $0.opacity * Double(1 - weight)) }
+                    + wrapped.texts.map { LyricLayer(text: $0.text, opacity: $0.opacity * Double(weight)) }
             }
 
             while !input.isReadyForMoreMediaData {

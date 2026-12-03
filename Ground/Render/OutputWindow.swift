@@ -3,12 +3,12 @@ import SwiftUI
 
 /// 本番の出力。ダブルクリックでフルスクリーン(2 台目のディスプレイやプロジェクターへ持っていく)
 struct OutputWindow: View {
-    @Environment(SceneStore.self) private var scenes
+    @Environment(TimelineStore.self) private var timeline
+    @Environment(TransportState.self) private var transport
     @Environment(AudioTrack.self) private var audio
-    @Environment(Transport.self) private var transport
 
     var body: some View {
-        GroundPreview(scenes: scenes, audio: audio, transport: transport, samples: 2)
+        GroundPreview(timeline: timeline, transport: transport, audio: audio, samples: 2)
             .background(.black)
             .ignoresSafeArea()
             .onTapGesture(count: 2) {

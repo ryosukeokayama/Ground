@@ -3,7 +3,7 @@ import AVFoundation
 import Observation
 import UniformTypeIdentifiers
 
-/// 曲の音声(1 プロジェクトに 1 つ)。波形を表示し、再生ヘッドに合わせて鳴らす(Tidy TL と同じ)。
+/// 曲の音声(1 プロジェクトに 1 つ)。波形を表示し、再生ヘッドに合わせて鳴らす。
 /// 音声はプロジェクトに埋め込まず、ファイルの場所(ブックマーク)を覚える
 @MainActor
 @Observable
@@ -190,15 +190,25 @@ final class AudioTrack {
 
     // MARK: - 再生
 
-    /// 再生位置に合わせて鳴らす。ずれが大きくなったら位置を合わせ直す(プレビューの描画のたびに呼ぶ)
-    func sync(transport: Transport) {
+    /// 再生ヘッドに合わせて鳴らし続ける。ずれが大きくなったら位置を合わせ直す
+    func run(transport: TransportState) async {
+        while !Task.isCancelled {
+            sync(transport: transport)
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        player?.stop()
+    }
+
+    private func sync(transport: TransportState) {
         guard let player else { return }
         player.volume = isMuted ? 0 : Float(volume)
-        guard transport.isPlaying else {
+        // 再生中だけ鳴らす。再生ヘッドをドラッグしている間は止めておき、離したらその位置から鳴らす。
+        // 録画用に遅く再生している間も鳴らさない
+        guard transport.isPlaying, !transport.isScrubbing, transport.playbackRate == .normal else {
             if player.isPlaying { player.pause() }
             return
         }
-        let target = transport.seconds - offsetSeconds
+        let target = transport.seconds(atBeat: transport.positionInBeats) - offsetSeconds
         guard target >= 0, target < player.duration else {
             if player.isPlaying { player.pause() }
             return
@@ -207,7 +217,7 @@ final class AudioTrack {
             player.currentTime = target
             player.play()
         } else if abs(player.currentTime - target) > 0.05 {
-            // シーク・ループで戻ったとき
+            // シーク・サイクルで戻ったとき
             player.currentTime = target
         }
     }

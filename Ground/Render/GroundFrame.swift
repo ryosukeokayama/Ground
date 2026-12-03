@@ -39,6 +39,16 @@ enum GroundLayout {
     static let saturation = 160
     static let flash = 161
 
+    /// 点滅(Flash レーン)の濃さ 0...1 と、白(0)か黒(1)か
+    static let strobe = 162
+    static let strobeMode = 163
+    /// ガラスの文字の屈折とすりガラス具合
+    static let glassRefraction = 164
+    static let glassFrost = 165
+    /// 文字のテクスチャがあるか(描くときに GroundRenderer が入れる)
+    static let hasSolidText = 166
+    static let hasGlassText = 167
+
     static let postIndices: [(ParameterSpec, Int)] = [
         (PostSpecs.bloom, bloom), (PostSpecs.bloomThreshold, bloomThreshold), (PostSpecs.bloomRadius, bloomRadius),
         (PostSpecs.chroma, chroma), (PostSpecs.vignette, vignette), (PostSpecs.grain, grain),
@@ -48,12 +58,14 @@ enum GroundLayout {
     ]
 }
 
-/// 1 コマ分の描く内容。シーンは重ねて足し合わせる(切り替え中は 2 つ、ループの継ぎ目でも 2 つ)
+/// 1 コマ分の描く内容。シーンは濃さを掛けて足し合わせる(フェード中・トラックが重なったとき・ループの継ぎ目)
 struct GroundFrame {
     /// シーンごとの値(GroundLayout.count 個ずつ。濃さは [brightness] に入っている)
     var scenes: [[Float]]
     /// 仕上げの値(GroundLayout の post の位置だけ使う)
     var post: [Float]
+    /// 重ねる歌詞(奥から順)
+    var texts: [LyricLayer] = []
 
     static let black = GroundFrame(scenes: [], post: GroundEvaluator.defaultPost)
 }

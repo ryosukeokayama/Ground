@@ -1,15 +1,21 @@
 import AppKit
 import SwiftUI
 
-/// Tidy TL と同じダークの配色。メインウインドウはダーク表示で固定する
+/// Tidy TL と同じ配色(Figma「Stage Timeline」)。タイムラインウインドウはダーク表示で固定する
 enum Theme {
     static let chrome = Color(hex: 0x292929)
-    static let panel = Color(hex: 0x262626)
-    static let lane = Color(hex: 0x1E1E1E)
+    static let editorToolbar = Color(hex: 0x2E2E2E)
+    static let trackControls = Color(hex: 0x2B2B2B)
+    static let tempoHeader = Color(hex: 0x303030)
+    /// トラックの見出し(Tidy TL のフィクスチャグループの見出しと同じ色)
+    static let fixtureHeader = Color(hex: 0x343B44)
+    static let trackListBackground = Color(hex: 0x262626)
+    static let lane = Color(hex: 0x232323)
     static let separator = Color(hex: 0x151515)
 
     static let control = Color(hex: 0x3C3C3C)
     static let controlBorder = Color(hex: 0x4C4C4C)
+    static let selectedTool = Color(hex: 0x505054)
 
     static let text = Color(hex: 0xE8E8EB)
     static let secondaryText = Color(hex: 0xB5B5BC)
@@ -19,11 +25,16 @@ enum Theme {
     static let lcdBackground = Color(hex: 0x1B201D)
     static let lcdBorder = Color(hex: 0x53564E)
     static let lcdText = Color(hex: 0xEDF1E7)
+    static let lcdSeparator = Color(hex: 0x42463F)
 
+    static let cycle = Color(hex: 0xB59A4A)
     static let playhead = Color(hex: 0xE5534B)
-    static let waveform = Color(hex: 0x6FB7C9)
-    static let barLine = Color.white.opacity(0.12)
-    static let beatLine = Color.white.opacity(0.04)
+    static let tempoLine = Color(hex: 0xC8C8CC)
+    /// 点滅(Flash)のオートメーションの線
+    static let flashLine = Color(hex: 0xFFD25F)
+    static let audioLane = Color(hex: 0x1F2326)
+    static let audioWaveform = Color(hex: 0x6FB7C9)
+    static let outputActive = Color(hex: 0x3FB950)
 }
 
 extension Color {
@@ -46,6 +57,12 @@ extension Color {
         guard let rgb = NSColor(self).usingColorSpace(.sRGB) else { return "#FFFFFF" }
         func component(_ value: CGFloat) -> Int { Int((min(max(value, 0), 1) * 255).rounded()) }
         return String(format: "#%02X%02X%02X", component(rgb.redComponent), component(rgb.greenComponent), component(rgb.blueComponent))
+    }
+
+    /// 明るい色かどうか(上に載せる文字色を決めるため)
+    var isLight: Bool {
+        guard let rgb = NSColor(self).usingColorSpace(.sRGB) else { return true }
+        return 0.299 * rgb.redComponent + 0.587 * rgb.greenComponent + 0.114 * rgb.blueComponent > 0.6
     }
 }
 
@@ -96,7 +113,7 @@ struct ChromeButtonStyle: ButtonStyle {
             .font(.system(size: 11))
             .foregroundStyle(Theme.text)
             .padding(.horizontal, 8)
-            .frame(minWidth: 30, minHeight: 26)
+            .frame(minWidth: 30, minHeight: 28)
             .background(isActive ? Theme.accent : Theme.control, in: .rect(cornerRadius: 5))
             .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.controlBorder, lineWidth: 0.5))
             .opacity(configuration.isPressed ? 0.75 : 1)

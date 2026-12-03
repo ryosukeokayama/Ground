@@ -5,7 +5,8 @@ import UniformTypeIdentifiers
 /// 動画の書き出しの設定と進み具合
 struct ExportMovieSheet: View {
     @Bindable var exporter: MovieExporter
-    @Environment(SceneStore.self) private var scenes
+    var transport: TransportState
+    @Environment(TimelineStore.self) private var timeline
     @Environment(AudioTrack.self) private var audio
     @Environment(\.dismiss) private var dismiss
     @State private var settings = MovieExporter.Settings()
@@ -14,7 +15,7 @@ struct ExportMovieSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Export Movie")
                 .font(.headline)
-            Text("Renders every frame offline at full quality, so nothing is dropped. Loops blend their end into their start for a seamless repeat.")
+            Text("Renders every frame offline at full quality, including lyrics and Flash, so nothing is dropped. Loops blend their end into their start for a seamless repeat.")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -93,7 +94,7 @@ struct ExportMovieSheet: View {
                         .keyboardShortcut(.cancelAction)
                     Button("Export…", action: chooseFileAndExport)
                         .keyboardShortcut(.defaultAction)
-                        .disabled(settings.range != .wholeSong && scenes.selectedClip == nil)
+                        .disabled(settings.range == .selection && timeline.selectedRegionIDs.isEmpty)
                 }
             }
         }
@@ -103,7 +104,7 @@ struct ExportMovieSheet: View {
     }
 
     private var lengthText: String {
-        let range = MovieExporter.secondsRange(for: settings, scenes: scenes, audio: audio)
+        let range = MovieExporter.secondsRange(for: settings, timeline: timeline, transport: transport, audio: audio)
         let length = range.upperBound - range.lowerBound
         let seconds = Int(length.rounded(.up))
         let frames = Int((length * Double(settings.framesPerSecond)).rounded(.up))
@@ -117,7 +118,7 @@ struct ExportMovieSheet: View {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let settings = settings
         Task {
-            await exporter.export(settings: settings, to: url, scenes: scenes, audio: audio)
+            await exporter.export(settings: settings, to: url, timeline: timeline, transport: transport, audio: audio)
         }
     }
 }
