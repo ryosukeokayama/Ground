@@ -34,6 +34,8 @@ enum GroundGenerator: String, Codable, CaseIterable, Identifiable {
     case hexagons
     /// 中心から放射する光線
     case sunburst
+    /// 絵の具を水に流したような、つやのある流動体のグラデーション
+    case fluid
 
     var id: Self { self }
 
@@ -55,6 +57,7 @@ enum GroundGenerator: String, Codable, CaseIterable, Identifiable {
         case .spiral: "Spiral"
         case .hexagons: "Hexagons"
         case .sunburst: "Sunburst"
+        case .fluid: "Fluid"
         }
     }
 
@@ -76,6 +79,7 @@ enum GroundGenerator: String, Codable, CaseIterable, Identifiable {
         case .spiral: "tornado"
         case .hexagons: "hexagon"
         case .sunburst: "sun.max"
+        case .fluid: "drop.fill"
         }
     }
 
@@ -185,6 +189,14 @@ enum GroundGenerator: String, Codable, CaseIterable, Identifiable {
             .init("speed", "Speed", 0.3),
             .init("softness", "Softness", 0.4),
             .init("core", "Core Glow", 0.5),
+        ]
+        case .fluid: [
+            .init("scale", "Scale", 0.35),
+            .init("speed", "Speed", 0.3),
+            .init("flow", "Flow", 0.55),
+            .init("gloss", "Gloss", 0.5),
+            .init("softness", "Softness", 0.5),
+            .init("swirl", "Swirl", 0.3),
         ]
         }
     }

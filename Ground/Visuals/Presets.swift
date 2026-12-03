@@ -32,6 +32,18 @@ private func layer(_ generator: GroundGenerator, _ palette: GroundPalette, _ par
 extension ScenePreset {
     static let all: [ScenePreset] = [
         // MARK: Chill
+        ScenePreset(name: "Silk Fluid", category: .chill, patch: GroundPatch(
+            layers: [layer(.fluid, .sunset, ["scale": v(0.3), "speed": v(0.25), "flow": v(0.6), "gloss": v(0.55), "softness": v(0.6), "swirl": v(0.3)])],
+            post: ["bloom": v(0.35), "grain": v(0.08)]
+        )),
+        ScenePreset(name: "Liquid Chrome", category: .chill, patch: GroundPatch(
+            layers: [layer(.fluid, .chrome, ["scale": v(0.45), "speed": v(0.3), "flow": v(0.75), "gloss": react(.bass, 0.6, 0.9), "softness": v(0.35)])],
+            post: ["bloom": v(0.5), "contrast": v(0.6)]
+        )),
+        ScenePreset(name: "Ink Bloom", category: .chill, patch: GroundPatch(
+            layers: [layer(.fluid, .aurora, ["scale": v(0.25), "speed": v(0.2), "flow": v(0.9), "gloss": v(0.3), "softness": v(0.75), "swirl": v(0.7)])],
+            post: ["bloom": v(0.3), "vignette": v(0.4)]
+        )),
         ScenePreset(name: "Tide", category: .chill, patch: GroundPatch(
             layers: [layer(.gradients, .tide, ["scale": v(0.35), "speed": v(0.25), "warp": v(0.6)])],
             post: ["bloom": v(0.25), "grain": v(0.12)]

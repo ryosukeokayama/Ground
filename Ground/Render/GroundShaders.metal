@@ -183,6 +183,18 @@ static float3 palette(float t, constant float *layer) {
 // MARK: - 模様
 
 /// 模様の値 → (色の位置 0...1, 明るさ)。p は画面の中心が原点・高さ 1(y は下向き)
+/// 流動体(Fluid)の流れ。サイン波で座標を何度もずらし、絵の具が水の中で混ざるような滑らかな筋を作る
+static float fluidField(float2 q, float t, float flow, float swirl) {
+    float2 w = q;
+    for (int i = 1; i < 7; i++) {
+        float fi = float(i);
+        w += float2(sin(fi * w.y * 0.9 + t + 0.37 * fi), cos(fi * w.x * 0.8 - t * 1.13 + 0.71 * fi)) * (flow / fi);
+        // 渦: 中心のまわりに少しずつ回す
+        w = rotate2(w, swirl * 0.18 * sin(t * 0.4 + fi));
+    }
+    return 0.5 + 0.5 * sin(w.x * 0.9 + w.y * 1.1 + t * 0.5);
+}
+
 static float2 generate(int kind, float2 p, float time, constant float *g, float aspect) {
     float g0 = g[0], g1 = g[1], g2 = g[2], g3 = g[3], g4 = g[4];
     if (kind == 0) {
@@ -361,6 +373,27 @@ static float2 generate(int kind, float2 p, float time, constant float *g, float 
         n = clamp((n - 0.5) * 2.4 + 0.5, 0.0, 1.0);
         float ridged = pow(1.0 - abs(2.0 * n - 1.0), 3.0);
         return float2(mix(n, ridged, g3), 1.0);
+    } else if (kind == 16) {
+        // Fluid: 流れる絵の具のようなグラデーションに、液体の表面のつや(光の映り込み)を乗せる
+        float2 q = p * mix(0.6, 3.2, g0) + float2(3.7, 1.9);
+        float t = time * mix(0.0, 0.9, g1);
+        float flow = mix(0.25, 1.6, g2);
+        float swirl = g[5];
+        float h = fluidField(q, t, flow, swirl);
+        // 表面の傾きから光の映り込みを求める(左上から光を当てる)
+        float e = 0.01;
+        float hx = fluidField(q + float2(e, 0.0), t, flow, swirl);
+        float hy = fluidField(q + float2(0.0, e), t, flow, swirl);
+        float3 normal = normalize(float3((h - hx) / e * 0.08, (h - hy) / e * 0.08, 1.0));
+        float3 light = normalize(float3(-0.5, -0.6, 0.65));
+        float3 halfway = normalize(light + float3(0.0, 0.0, 1.0));
+        float specular = pow(saturate(dot(normal, halfway)), mix(12.0, 90.0, g3)) * g3 * 2.2;
+        float diffuse = mix(1.0, 0.75 + 0.35 * saturate(dot(normal, light)), g3);
+        // Softness を上げるほど色の境目がなめらかになる
+        float sharpness = mix(3.0, 1.0, g4);
+        float shaped = saturate((h - 0.5) * sharpness + 0.5);
+        shaped = shaped * shaped * (3.0 - 2.0 * shaped);
+        return float2(shaped, diffuse + specular);
     } else if (kind == 13) {
         // Spiral
         float r = length(p);
