@@ -13,6 +13,8 @@ struct ScreenEffect: Hashable, Codable {
     var endRate: FlashRate?
     /// 白く光らせるか、黒く消すか
     var flashMode: FlashMode = .white
+    /// 点いてから消えるまでにかける長さ(点滅の間隔に対する割合)。0 ならフェードせずぱっと消える
+    var fade = 0.0
 
     // MARK: 分割(Segment Flash)
     var segments: SegmentLayout = .quadrants
@@ -48,6 +50,7 @@ struct ScreenEffect: Hashable, Codable {
         rate = try container.decodeIfPresent(FlashRate.self, forKey: .rate) ?? defaults.rate
         endRate = try container.decodeIfPresent(FlashRate.self, forKey: .endRate)
         flashMode = try container.decodeIfPresent(FlashMode.self, forKey: .flashMode) ?? defaults.flashMode
+        fade = try container.decodeIfPresent(Double.self, forKey: .fade) ?? defaults.fade
         segments = try container.decodeIfPresent(SegmentLayout.self, forKey: .segments) ?? defaults.segments
         segmentOrder = try container.decodeIfPresent(SegmentOrder.self, forKey: .segmentOrder) ?? defaults.segmentOrder
         segmentIndex = try container.decodeIfPresent(Int.self, forKey: .segmentIndex) ?? defaults.segmentIndex

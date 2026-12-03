@@ -98,8 +98,10 @@ enum TimelineFrames {
         let position = beat / interval
         let step = Int(position.rounded(.down))
         let phase = position - position.rounded(.down)
-        // 遅い点滅は光ってからすっと消え、速い点滅はオン・オフをはっきりさせる
-        let blink = interval >= 1 ? exp(-phase * 6) : (phase < 0.5 ? 1 : 0)
+        // Fade が 0 なら間隔の前半だけぱっと点いて消える。上げると、点いてから間隔のその割合をかけて消えていく
+        let fade = min(max(effect.fade, 0), 1)
+        let fading = fade > 0.001 ? pow(max(0, 1 - phase / fade), 2) : 0
+        let blink = fade > 0.001 ? fading : (phase < 0.5 ? 1.0 : 0.0)
 
         switch effect.kind {
         case .flash:
@@ -108,8 +110,8 @@ enum TimelineFrames {
         case .segmentFlash:
             let count = effect.segments.count
             let index = effect.segmentOrder.segment(step: step, count: count, fixedIndex: effect.segmentIndex)
-            // 順に動かすときは 1 か所ずつ点けたままにし(遅いときだけすっと消す)、1 か所だけのときは点滅させる
-            amount *= effect.segmentOrder == .fixed ? blink : (interval >= 1 ? exp(-phase * 3) : 1)
+            // 順に動かすときは 1 か所ずつ次の場所まで点けたままにし(Fade を上げると消えていく)、1 か所だけのときは点滅させる
+            amount *= effect.segmentOrder == .fixed ? blink : (fade > 0.001 ? fading : 1)
             let rect = effect.segments.rect(index)
             // 1 の位: 白(0)か黒(1)、2 の位: 反転(選んだ場所以外にかける)
             values[ScreenEffectLayout.variant] = (effect.flashMode == .black ? 1 : 0) + (effect.segmentInverted ? 2 : 0)

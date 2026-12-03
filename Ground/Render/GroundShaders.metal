@@ -190,7 +190,7 @@ static float fluidField(float2 q, float t, float flow, float swirl) {
         float fi = float(i);
         w += float2(sin(fi * w.y * 0.9 + t + 0.37 * fi), cos(fi * w.x * 0.8 - t * 1.13 + 0.71 * fi)) * (flow / fi);
         // 渦: 中心のまわりに少しずつ回す
-        w = rotate2(w, swirl * 0.18 * sin(t * 0.4 + fi));
+        w = rotate2(w, swirl * 0.45 * sin(t * 0.4 + fi));
     }
     return 0.5 + 0.5 * sin(w.x * 0.9 + w.y * 1.1 + t * 0.5);
 }
@@ -375,9 +375,10 @@ static float2 generate(int kind, float2 p, float time, constant float *g, float 
         return float2(mix(n, ridged, g3), 1.0);
     } else if (kind == 16) {
         // Fluid: 流れる絵の具のようなグラデーションに、液体の表面のつや(光の映り込み)を乗せる
-        float2 q = p * mix(0.6, 3.2, g0) + float2(3.7, 1.9);
-        float t = time * mix(0.0, 0.9, g1);
-        float flow = mix(0.25, 1.6, g2);
+        // 50% でも十分に動くよう、範囲を広めにとる
+        float2 q = p * mix(0.8, 6.0, g0) + float2(3.7, 1.9);
+        float t = time * mix(0.0, 3.0, g1);
+        float flow = mix(0.5, 3.6, g2);
         float swirl = g[5];
         float h = fluidField(q, t, flow, swirl);
         // 表面の傾きから光の映り込みを求める(左上から光を当てる)

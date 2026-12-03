@@ -83,6 +83,8 @@ struct EffectRegionEditor: View {
             ForEach(FlashMode.allCases) { Text($0.title).tag($0) }
         }
         .pickerStyle(.segmented)
+        slider("Fade", value: effect.fade)
+            .help("0% switches on and off sharply. Raise it to let each flash fade out over that share of the beat interval.")
     }
 
     @ViewBuilder
