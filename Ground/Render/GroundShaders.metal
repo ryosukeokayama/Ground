@@ -630,8 +630,10 @@ kernel void groundScreenEffect(texture2d<float, access::sample> source [[texture
         float2 hi = lo + float2(e[5], e[6]);
         float2 px = 1.0 / float2(width, height);
         float2 inside = smoothstep(lo - px, lo + px, uv) * (1.0 - smoothstep(hi - px, hi + px, uv));
-        float m = inside.x * inside.y * amount;
-        color = variant == 1 ? color * (1.0 - m) : mix(color, float3(1.0), m);
+        // 反転(variant 2・3)のときは選んだ場所以外にかける。Blackout なら選んだ場所だけが見える
+        float area = inside.x * inside.y;
+        float m = (variant >= 2 ? 1.0 - area : area) * amount;
+        color = (variant % 2) == 1 ? color * (1.0 - m) : mix(color, float3(1.0), m);
     } else if (kind == 2) {
         // 色相の反転(OKLab で a, b を反対にするので、明るさは変わらない)
         float3 lab = linearToOklab(srgbToLinear(saturate(color)));

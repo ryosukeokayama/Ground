@@ -111,7 +111,8 @@ enum TimelineFrames {
             // 順に動かすときは 1 か所ずつ点けたままにし(遅いときだけすっと消す)、1 か所だけのときは点滅させる
             amount *= effect.segmentOrder == .fixed ? blink : (interval >= 1 ? exp(-phase * 3) : 1)
             let rect = effect.segments.rect(index)
-            values[ScreenEffectLayout.variant] = effect.flashMode == .black ? 1 : 0
+            // 1 の位: 白(0)か黒(1)、2 の位: 反転(選んだ場所以外にかける)
+            values[ScreenEffectLayout.variant] = (effect.flashMode == .black ? 1 : 0) + (effect.segmentInverted ? 2 : 0)
             values[ScreenEffectLayout.rectX] = Float(rect.x)
             values[ScreenEffectLayout.rectY] = Float(rect.y)
             values[ScreenEffectLayout.rectWidth] = Float(rect.width)

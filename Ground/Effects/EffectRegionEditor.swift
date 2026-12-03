@@ -90,6 +90,12 @@ struct EffectRegionEditor: View {
         Picker("Split", selection: effect.segments) {
             ForEach(SegmentLayout.allCases) { Text($0.title).tag($0) }
         }
+        Picker("Apply To", selection: effect.segmentInverted) {
+            Text("This Part").tag(false)
+            Text("Everything Else").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .help("Everything Else inverts the split: with Blackout, only the chosen part stays lit")
         Picker("Order", selection: effect.segmentOrder) {
             ForEach(SegmentOrder.allCases) { Text($0.title).tag($0) }
         }
@@ -100,7 +106,8 @@ struct EffectRegionEditor: View {
                 }
             }
         }
-        SegmentPreview(layout: current.segments, highlighted: current.segmentOrder == .fixed ? current.segmentIndex : nil)
+        SegmentPreview(layout: current.segments, highlighted: current.segmentOrder == .fixed ? current.segmentIndex : nil,
+                       isInverted: current.segmentInverted)
             .frame(height: 54)
     }
 
@@ -121,7 +128,7 @@ struct EffectRegionEditor: View {
     private func help(for kind: ScreenEffectKind) -> String {
         switch kind {
         case .flash: "Flashes the whole picture white or black in time with the beat."
-        case .segmentFlash: "Splits the screen and flashes one part at a time, fixed or chasing across."
+        case .segmentFlash: "Splits the screen and flashes one part at a time, fixed or chasing across. Choose Everything Else to invert it: with Blackout, only that part stays lit."
         case .hueInvert: "Flips the colors to the opposite hue when the chosen sound gets louder than the threshold."
         case .glass: "Looks through ribbed or patterned glass."
         case .distort: "Bends the picture with waves, ripples or a swirl."
@@ -134,6 +141,7 @@ struct EffectRegionEditor: View {
 private struct SegmentPreview: View {
     let layout: SegmentLayout
     let highlighted: Int?
+    var isInverted = false
 
     var body: some View {
         Canvas { context, size in
@@ -143,7 +151,9 @@ private struct SegmentPreview: View {
                 let r = layout.rect(index)
                 let cell = CGRect(x: frame.minX + r.x * frame.width, y: r.y * frame.height,
                                   width: r.width * frame.width, height: r.height * frame.height).insetBy(dx: 1, dy: 1)
-                context.fill(Path(cell), with: .color(index == highlighted ? Theme.accent : Color.white.opacity(0.08)))
+                // 反転のときは選んだ場所以外を色付けする
+                let isAffected = highlighted.map { (index == $0) != isInverted } ?? false
+                context.fill(Path(cell), with: .color(isAffected ? Theme.accent : Color.white.opacity(0.08)))
                 context.draw(Text("\(index + 1)").font(.system(size: 9)).foregroundStyle(Theme.secondaryText),
                              at: CGPoint(x: cell.midX, y: cell.midY))
             }

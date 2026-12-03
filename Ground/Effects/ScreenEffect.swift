@@ -19,6 +19,8 @@ struct ScreenEffect: Hashable, Codable {
     var segmentOrder: SegmentOrder = .forward
     /// Fixed のときに光らせる場所(0 始まり)
     var segmentIndex = 0
+    /// 反転: 選んだ場所以外にかける(Blackout なら選んだ場所だけが見える)
+    var segmentInverted = false
 
     // MARK: 色相反転(Hue Invert)
     var source: AudioBand = .bass
@@ -49,6 +51,7 @@ struct ScreenEffect: Hashable, Codable {
         segments = try container.decodeIfPresent(SegmentLayout.self, forKey: .segments) ?? defaults.segments
         segmentOrder = try container.decodeIfPresent(SegmentOrder.self, forKey: .segmentOrder) ?? defaults.segmentOrder
         segmentIndex = try container.decodeIfPresent(Int.self, forKey: .segmentIndex) ?? defaults.segmentIndex
+        segmentInverted = try container.decodeIfPresent(Bool.self, forKey: .segmentInverted) ?? defaults.segmentInverted
         source = try container.decodeIfPresent(AudioBand.self, forKey: .source) ?? defaults.source
         threshold = try container.decodeIfPresent(Double.self, forKey: .threshold) ?? defaults.threshold
         glassPattern = try container.decodeIfPresent(GlassPattern.self, forKey: .glassPattern) ?? defaults.glassPattern
@@ -64,7 +67,7 @@ struct ScreenEffect: Hashable, Codable {
         case .flash:
             "Flash \(rateLabel)"
         case .segmentFlash:
-            "\(segments.title) · \(segmentOrder == .fixed ? segments.segmentTitle(segmentIndex) : segmentOrder.title) \(rateLabel)"
+            "\(segmentInverted ? "Inverted " : "")\(segments.title) · \(segmentOrder == .fixed ? segments.segmentTitle(segmentIndex) : segmentOrder.title) \(rateLabel)"
         case .hueInvert:
             "Hue Invert · \(source.title)"
         case .glass:
